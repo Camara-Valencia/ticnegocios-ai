@@ -1,0 +1,23 @@
+name: Deploy a Desarrollo
+
+on:
+  push:
+    branches:
+      - dev
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Ejecutar git pull en el servidor de desarrollo
+        uses: appleboy/ssh-action@v1.0.3
+        with:
+          host: ${{ secrets.SSH_HOST }}
+          username: ${{ secrets.SSH_USER }}
+          key: ${{ secrets.SSH_PRIVATE_KEY }}
+          port: 22
+          script: |
+            cd /var/www/html/ticnegocios/wp-content/plugins/ticnegocios-ai
+            git fetch origin dev
+            git reset --hard origin/dev
