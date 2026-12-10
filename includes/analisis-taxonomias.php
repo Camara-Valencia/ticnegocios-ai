@@ -18,7 +18,7 @@ function analizar_post_completo_para_taxonomias($post_id, $api_key) {
     $post = get_post($post_id);
     if (!$post) {
         if (defined('WP_DEBUG') && WP_DEBUG) {
-            error_log('Post no encontrado: ID ' . $post_id);
+            ticn_ia_log('Post no encontrado: ID ' . $post_id);
         }
         return false;
     }
@@ -77,7 +77,7 @@ function analizar_post_completo_para_taxonomias($post_id, $api_key) {
     
     if (empty($datos_disponibles)) {
         if (defined('WP_DEBUG') && WP_DEBUG) {
-            error_log('No hay taxonomías u opciones ACF disponibles para asignar');
+            ticn_ia_log('No hay taxonomías u opciones ACF disponibles para asignar');
         }
         return false;
     }
@@ -212,7 +212,7 @@ PROMPT;
     
     if (is_wp_error($response)) {
         if (defined('WP_DEBUG') && WP_DEBUG) {
-            error_log('Error al analizar post completo para taxonomías: ' . $response->get_error_message());
+            ticn_ia_log('Error al analizar post completo para taxonomías: ' . $response->get_error_message());
         }
         return false;
     }
@@ -226,7 +226,7 @@ PROMPT;
 
     if (!isset($raw['choices'][0]['message']['content'])) {
         if (defined('WP_DEBUG') && WP_DEBUG) {
-            error_log('Error: Respuesta inválida al analizar post completo para taxonomías');
+            ticn_ia_log('Error: Respuesta inválida al analizar post completo para taxonomías');
         }
         return false;
     }
@@ -244,8 +244,8 @@ PROMPT;
     
     if (json_last_error() !== JSON_ERROR_NONE) {
         if (defined('WP_DEBUG') && WP_DEBUG) {
-            error_log('Error al decodificar JSON de taxonomías: ' . json_last_error_msg());
-            error_log('Contenido recibido: ' . $contenido_respuesta);
+            ticn_ia_log('Error al decodificar JSON de taxonomías: ' . json_last_error_msg());
+            ticn_ia_log('Contenido recibido: ' . $contenido_respuesta);
         }
         return false;
     }

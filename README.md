@@ -13,7 +13,7 @@ Funcionalidades de IA separadas del tema `ticnegocios`. El código se movió tal
 | `includes/analisis-taxonomias.php` | `analizar_post_completo_para_taxonomias()` de `functions.php` |
 | `templates/page-partner-full.php` | `page-partner-full.php`, plantilla "Partner Full v5" |
 | `templates/page-testing-migration.php` | `page-testing-migration.php`, plantilla "Testing Migration" |
-| `tools/admin-rss-cache.php` | `api/admin-rss-cache.php`: ningún fichero lo cargaba |
+| `includes/tools.php` | Sustituye a `api/admin-rss-cache.php` (ningún fichero lo cargaba): ahora es la sección Herramientas de los ajustes |
 
 Las plantillas se registran con las mismas claves de fichero que tenían en el tema. Así, las páginas que ya las tenían asignadas siguen funcionando, y también las que las usaban por slug (`page-{slug}.php`).
 
@@ -22,6 +22,15 @@ Las plantillas se registran con las mismas claves de fichero que tenían en el t
 1. Copia la carpeta a `wp-content/plugins/ticnegocios-ia`.
 2. Actívalo **a la vez** que despliegas el tema sin `api/`. Si no lo haces, desaparecen las rutas REST, los cron y los CPT de IA.
 3. El tema cargaba este código en todos los sitios de la red. Para que todo siga igual, actívalo **en red**. Si solo se necesita en el sitio principal, actívalo solo allí.
+
+Protecciones al cargar:
+- **Sin ACF Pro** activo, el plugin no carga su código y muestra un aviso (antes habría sido un error fatal).
+- Si el **tema activo todavía trae `api/`** (rama `main`), el plugin tampoco carga su código y avisa. Así se evita el error fatal "Cannot redeclare" por funciones duplicadas.
+
+Activación, desactivación y desinstalación:
+- **Al activar** se crean las tablas y se programan las tareas según los ajustes, en cada sitio si se activa en red.
+- **Al desactivar** se quitan todas las tareas programadas.
+- **Al borrar el plugin** (`uninstall.php`) se borran los ajustes, la configuración del módulo 3, los transients y las tareas. Las tablas `background_jobs` y `tic_embeddings` solo se borran si en `wp-config.php` está `define( 'TICN_IA_UNINSTALL_DROP_TABLES', true );`. Los contenidos (landings, informes, logs…) nunca se borran.
 4. Define la clave de OpenAI en `wp-config.php` (no va en el repositorio):
 
    ```php
@@ -111,16 +120,6 @@ Limitaciones que siguen:
 - Al desplegar, los enlaces de restablecimiento enviados antes dejan de funcionar (estaban guardados en claro). Hay que pedir uno nuevo.
 - `listar-posts-con-estado` sin `per_page` sigue devolviendo todos los posts, porque el frontend puede depender de eso.
 
-## Pruebas
-
-Están fuera del plugin, en `../ticnegocios-ia-tests/`, para que no se desplieguen:
-
-```bash
-php ../ticnegocios-ia-tests/run.php
-```
-
-Son 98 pruebas con WordPress simulado (stubs). No sustituyen probarlo en un WordPress real.
-
 ## Dependencias que siguen en el tema
 
 - ACF Pro.
@@ -128,6 +127,32 @@ Son 98 pruebas con WordPress simulado (stubs). No sustituyen probarlo en un Word
 - La generación de landings usa `locate_template()` sobre las plantillas del tema.
 - La plantilla de visualización `single-auditoria-de-articul.php` sigue en el tema.
 
-## Pendiente
+## Hallazgos bajos y estructura (2026-12-09)
 
-- `tools/admin-rss-cache.php` carga `wp-load.php` con una ruta relativa que ya era incorrecta en el tema.
+| Problema | Corrección |
+|---|---|
+| `generar-landing` pasaba el nombre de plantilla a `locate_template` sin validar (`../`). | Se valida con `validate_file` y solo se aceptan nombres `*.php`. |
+| Borrado definitivo de landings, propuestas de auditoría y contenido IA. | A la papelera (`ticn_ia_borrar_post`; filtro `ticn_ia_borrado_definitivo`). Los informes del módulo 4 se siguen borrando de verdad, porque contienen datos personales. |
+| `tools/admin-rss-cache.php`: ruta a `wp-load.php` rota y limpieza de caché por GET sin nonce. | Eliminado. Ahora es la sección **Herramientas** de los ajustes: ver los feeds fallidos y limpiarlos con POST + nonce. |
+| mPDF por cURL con `SSL_VERIFYPEER=false`. | `wp_remote_post` con verificación TLS (filtro `ticn_ia_mpdf_sslverify` para entornos con certificado autofirmado). Envía la cabecera `X-TICN-IA-Firma` (ver abajo). |
+| Títulos sin escapar en el email de inactividad. | `esc_html` y `esc_url`. |
+| 393 `error_log`, algunos con prompts y respuestas completas. | Todo pasa por `ticn_ia_log()`. Sin `WP_DEBUG` solo se escriben los errores, recortados a 300 caracteres; con `WP_DEBUG` todo, hasta 4.000. La constante `TICN_IA_LOG` lo fuerza en un sentido u otro. |
+| Sin guarda `ABSPATH` en 6 ficheros. | Todos la tienen. |
+| Código muerto (`programar_auditoria_automatica`, `calcular_proximo_7am`). | Eliminado. |
+
+**mPDF**: el script `mpdf/pdf-informe-madurez.php` está en el servidor, fuera de los repositorios, y probablemente acepta peticiones de cualquiera. Para cerrarlo hay que añadirle al principio una comprobación como esta (requiere cargar WordPress para usar `wp_salt`, o copiar la sal en el script):
+
+```php
+$firma = $_SERVER['HTTP_X_TICN_IA_FIRMA'] ?? '';
+if ( ! hash_equals( hash_hmac( 'sha256', file_get_contents( 'php://input' ), wp_salt( 'auth' ) ), $firma ) ) {
+    http_response_code( 403 );
+    exit;
+}
+```
+
+## Pendiente (no se ha hecho a propósito)
+
+- **113 funciones sin prefijo** (`crear_log_accion`, `validar_jwt_auth`…). Renombrarlas puede romper llamadas desde el tema o desde otros sitios, y el choque más probable (el tema antiguo con `api/`) ya está protegido. Conviene hacerlo con calma, función a función.
+- **`functions.php` tiene unas 10.000 líneas.** Dividirlo es un refactor grande, sin cambio funcional; mejor con el plugin ya en producción.
+- **CPT, grupos de campos y claves `field_…` en el tema** (`acf-json`). Moverlos al plugin implica coordinar el despliegue con el tema.
+- **Sin i18n, phpcs ni `composer.json`.**

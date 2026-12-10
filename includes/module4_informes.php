@@ -1,4 +1,6 @@
 <?php
+
+defined( 'ABSPATH' ) || exit; // [ticn-ia] sin acceso directo
 /**
  * Módulo 4 — Informes de Madurez Digital
  *
@@ -697,7 +699,7 @@ function mod4_parsear_secciones(string $texto): array {
     }
 
     if (empty($marcadores)) {
-        error_log('[Mod4] parsear_secciones: sin tags encontrados. Primeros 300 chars: ' . substr($texto, 0, 300));
+        ticn_ia_log('[Mod4] parsear_secciones: sin tags encontrados. Primeros 300 chars: ' . substr($texto, 0, 300));
         return array(array('titulo' => 'Contenido del Informe', 'contenido' => trim($texto), 'tipo' => 'banner'));
     }
 
@@ -1111,18 +1113,27 @@ function mod4_generar_y_guardar_pdf(int $post_id, string $tipo_informe, string $
         'secciones'       => json_encode($secciones),
     );
 
-    $ch = curl_init($mpdf_url);
-    curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
-    curl_setopt($ch, CURLOPT_POST,           true);
-    curl_setopt($ch, CURLOPT_POSTFIELDS,     $post_data);
-    curl_setopt($ch, CURLOPT_FOLLOWLOCATION, true);
-    curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
-    curl_setopt($ch, CURLOPT_TIMEOUT,        120);
+    // [ticn-ia] wp_remote_post con verificación TLS (antes cURL con SSL_VERIFYPEER=false: los datos personales
+    // viajaban sin comprobar el certificado). En un entorno con certificado autofirmado:
+    //   add_filter('ticn_ia_mpdf_sslverify', '__return_false');
+    // Se envía además la cabecera X-TICN-IA-Firma (HMAC del cuerpo) para que mpdf/pdf-informe-madurez.php
+    // pueda rechazar peticiones que no vengan de WordPress (ver README del plugin).
+    $mpdf_url  = apply_filters('ticn_ia_mpdf_url', $mpdf_url);
+    $cuerpo    = http_build_query($post_data);
+    $respuesta = wp_remote_post($mpdf_url, array(
+        'timeout'     => 120,
+        'redirection' => 3,
+        'sslverify'   => (bool) apply_filters('ticn_ia_mpdf_sslverify', true),
+        'headers'     => array(
+            'Content-Type'    => 'application/x-www-form-urlencoded',
+            'X-TICN-IA-Firma' => hash_hmac('sha256', $cuerpo, wp_salt('auth')),
+        ),
+        'body'        => $cuerpo,
+    ));
 
-    $pdf_content = curl_exec($ch);
-    $http_code   = curl_getinfo($ch, CURLINFO_HTTP_CODE);
-    $curl_error  = curl_error($ch);
-    curl_close($ch);
+    $pdf_content = is_wp_error($respuesta) ? false : wp_remote_retrieve_body($respuesta);
+    $http_code   = is_wp_error($respuesta) ? 0 : (int) wp_remote_retrieve_response_code($respuesta);
+    $curl_error  = is_wp_error($respuesta) ? $respuesta->get_error_message() : '';
 
     // Verificar que la respuesta es un PDF real
     $es_pdf = (
@@ -1133,7 +1144,7 @@ function mod4_generar_y_guardar_pdf(int $post_id, string $tipo_informe, string $
     );
 
     if (!$es_pdf) {
-        error_log('[Mod4] Error generando PDF via cURL. HTTP: ' . $http_code . ' | cURL error: ' . $curl_error . ' | Respuesta: ' . substr($pdf_content ?: '', 0, 200));
+        ticn_ia_log('[Mod4] Error generando PDF via cURL. HTTP: ' . $http_code . ' | cURL error: ' . $curl_error . ' | Respuesta: ' . substr($pdf_content ?: '', 0, 200));
         return new WP_Error('pdf_error', 'No se pudo generar el PDF del informe.');
     }
 
@@ -1560,7 +1571,7 @@ function mod4_procesar_job_informe_madurez(array $job): array|WP_Error {
     update_field('pdf_final', $pdf_attachment_id, $post_id);
     update_field('estado',    'completado',       $post_id);
 
-    error_log("[Mod4] Informe #{$post_id} generado correctamente. PDF attachment: {$pdf_attachment_id}");
+    ticn_ia_log("[Mod4] Informe #{$post_id} generado correctamente. PDF attachment: {$pdf_attachment_id}");
 
     return array(
         'post_id'          => $post_id,

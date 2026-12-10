@@ -1,5 +1,7 @@
 <?php
 
+defined( 'ABSPATH' ) || exit; // [ticn-ia] sin acceso directo
+
 // Registrar endpoints personalizados al inicializar la API REST
 add_action('rest_api_init', function() {
     register_rest_route('custom/v1', '/crear-usuario', array(

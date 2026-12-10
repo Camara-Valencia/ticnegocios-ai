@@ -377,3 +377,20 @@ function ticn_ia_sanear_salida_ia( $valor, $clave = '' ) {
 	}
 	return wp_kses_post( $valor );
 }
+
+/* -------------------------------------------------------------------------
+ * Borrados desde el backoffice
+ * ---------------------------------------------------------------------- */
+
+/**
+ * Borra un contenido desde el backoffice: a la papelera (recuperable 30 días por defecto).
+ * Filtro `ticn_ia_borrado_definitivo` ($definitivo, $post_id, $contexto) para volver al borrado definitivo.
+ *
+ * @return WP_Post|false|null Lo mismo que wp_trash_post / wp_delete_post.
+ */
+function ticn_ia_borrar_post( $post_id, $contexto = '' ) {
+	if ( apply_filters( 'ticn_ia_borrado_definitivo', false, $post_id, $contexto ) ) {
+		return wp_delete_post( $post_id, true );
+	}
+	return wp_trash_post( $post_id );
+}

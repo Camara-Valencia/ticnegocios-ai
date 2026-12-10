@@ -59,7 +59,7 @@ function ticn_ia_crons() {
 		'inactividad' => array(
 			'hook'        => 'cron_revisar_inactividad_diaria',
 			'label'       => 'Revisión de inactividad',
-			'desc'        => 'Marca como inactivos los borradores IA sin cambios y borra los inactivos antiguos.',
+			'desc'        => 'Marca como inactivos los borradores IA sin cambios y envía a la papelera los inactivos antiguos.',
 			'frecuencias' => array( 'hourly', 'twicedaily', 'daily', 'weekly' ),
 			'usa_hora'    => true,
 			'modulo'      => 'generador',
@@ -764,8 +764,8 @@ function ticn_ia_render_settings_page() {
 					</td>
 				</tr>
 				<tr>
-					<th scope="row">API keys y prompts</th>
-					<td><p class="description">Siguen en las opciones ACF del tema (configuración de prompts) y en el backoffice.</p></td>
+					<th scope="row">Clave de OpenAI y prompts</th>
+					<td><p class="description">La clave de OpenAI se define en <code>wp-config.php</code> (<code>TICNEGOCIOS_OPENAI_KEY</code>). Los prompts y la clave de Pexels se gestionan desde el backoffice.</p></td>
 				</tr>
 			</tbody></table>
 
@@ -853,13 +853,48 @@ function ticn_ia_render_settings_page() {
 					<td><input type="number" min="1" max="365" id="ticn-ia-inact" class="small-text" name="<?php echo esc_attr( "{$n}[inactividad_dias]" ); ?>" value="<?php echo (int) $s['inactividad_dias']; ?>"> días sin cambios en el borrador</td>
 				</tr>
 				<tr>
-					<th scope="row"><label for="ticn-ia-borrado">Borrar definitivamente tras</label></th>
+					<th scope="row"><label for="ticn-ia-borrado">Enviar a la papelera tras</label></th>
 					<td><input type="number" min="1" max="365" id="ticn-ia-borrado" class="small-text" name="<?php echo esc_attr( "{$n}[inactividad_dias_borrado]" ); ?>" value="<?php echo (int) $s['inactividad_dias_borrado']; ?>"> días en estado inactivo</td>
 				</tr>
 			</tbody></table>
 
 			<?php submit_button(); ?>
 		</form>
+		<?php
+		if ( function_exists( 'ticn_ia_render_herramientas' ) ) {
+			ticn_ia_render_herramientas();
+		}
+		?>
 	</div>
 	<?php
+}
+
+/* -------------------------------------------------------------------------
+ * Log del plugin
+ * ---------------------------------------------------------------------- */
+
+/**
+ * Sustituye a error_log() en el código del plugin (antes había ~390 llamadas, algunas con
+ * prompts, respuestas de la IA y payloads completos en el log del servidor en producción).
+ *
+ * - Con WP_DEBUG (o la constante TICN_IA_LOG en true): se registra todo, recortado a 4.000 caracteres.
+ * - Sin WP_DEBUG: solo los errores (mensajes con "error", "fall", "excepción", "✗", "⚠", "bloquead"),
+ *   recortados a 300 caracteres. El resto (trazas, prompts, respuestas) no se escribe.
+ * - TICN_IA_LOG en false: no se registra nada.
+ */
+function ticn_ia_log( $mensaje ) {
+	$mensaje = is_scalar( $mensaje ) ? (string) $mensaje : print_r( $mensaje, true );
+	$detalle = defined( 'TICN_IA_LOG' ) ? (bool) TICN_IA_LOG : ( defined( 'WP_DEBUG' ) && WP_DEBUG );
+	if ( defined( 'TICN_IA_LOG' ) && ! TICN_IA_LOG ) {
+		return false;
+	}
+	if ( ! $detalle ) {
+		if ( ! preg_match( '/error|fall|excepci|✗|⚠|bloquead/iu', $mensaje ) ) {
+			return false;
+		}
+		$mensaje = mb_substr( $mensaje, 0, 300 );
+	} else {
+		$mensaje = mb_substr( $mensaje, 0, 4000 );
+	}
+	return error_log( $mensaje ); // phpcs:ignore WordPress.PHP.DevelopmentFunctions
 }

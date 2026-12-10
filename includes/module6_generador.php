@@ -1,5 +1,7 @@
 <?php
 
+defined( 'ABSPATH' ) || exit; // [ticn-ia] sin acceso directo
+
 /**
  * MÓDULO 6: Generador de Contenidos a Demanda con Inteligencia Artificial
  */
@@ -469,7 +471,7 @@ function ejecutar_generacion_informe_job($payload) {
         }
 
         // --- CUERPO PDF (llamada dedicada para no competir tokens con campos cortos) ---
-        error_log('[cuerpo_pdf_informe] INICIO - post_id=' . $post_id . ' titulo=' . ($resultado['titulo'] ?? ''));
+        ticn_ia_log('[cuerpo_pdf_informe] INICIO - post_id=' . $post_id . ' titulo=' . ($resultado['titulo'] ?? ''));
         $tematica_term_pdf_informe   = get_term($payload['tematica_id'] ?? 0);
         $tematica_nombre_pdf_informe = ($tematica_term_pdf_informe && !is_wp_error($tematica_term_pdf_informe))
             ? $tematica_term_pdf_informe->name
@@ -493,9 +495,9 @@ function ejecutar_generacion_informe_job($payload) {
         );
         if (!empty($cuerpo_html_informe)) {
             update_field('cuerpo_del_pdf', wp_kses_post($cuerpo_html_informe), $post_id);
-            error_log('[cuerpo_pdf_informe] OK - ' . strlen($cuerpo_html_informe) . ' chars guardados en post_id=' . $post_id);
+            ticn_ia_log('[cuerpo_pdf_informe] OK - ' . strlen($cuerpo_html_informe) . ' chars guardados en post_id=' . $post_id);
         } else {
-            error_log('[cuerpo_pdf_informe] VACIO - invocar_ia_para_cuerpo_pdf_informe devolvio string vacío para post_id=' . $post_id);
+            ticn_ia_log('[cuerpo_pdf_informe] VACIO - invocar_ia_para_cuerpo_pdf_informe devolvio string vacío para post_id=' . $post_id);
         }
 
         return array(
@@ -682,7 +684,7 @@ PROMPT;
 
     if (empty($parsed['titulo'])) {
         if (defined('WP_DEBUG') && WP_DEBUG) {
-            error_log('invocar_ia_para_informe - fallo al parsear: ' . substr($texto, 0, 500));
+            ticn_ia_log('invocar_ia_para_informe - fallo al parsear: ' . substr($texto, 0, 500));
         }
         return new WP_Error('parsing_error', 'La IA no devolvió los delimitadores esperados para el informe.');
     }
@@ -697,7 +699,7 @@ PROMPT;
  */
 function invocar_ia_para_cuerpo_pdf_informe($titulo, $tematica_nombre, $guion, $estadisticas_contexto, $user_id) {
     set_time_limit(0);
-    error_log('[cuerpo_pdf_informe] invocar_ia_para_cuerpo_pdf_informe START - titulo=' . $titulo);
+    ticn_ia_log('[cuerpo_pdf_informe] invocar_ia_para_cuerpo_pdf_informe START - titulo=' . $titulo);
 
     $api_key = ticn_ia_openai_key();
 
@@ -888,7 +890,7 @@ PROMPT;
 
         if (is_wp_error($response)) {
             if (defined('WP_DEBUG') && WP_DEBUG) {
-                error_log('invocar_ia_para_cuerpo_pdf_informe - error conexión intento ' . $intento . ': ' . $response->get_error_message());
+                ticn_ia_log('invocar_ia_para_cuerpo_pdf_informe - error conexión intento ' . $intento . ': ' . $response->get_error_message());
             }
             continue;
         }
@@ -909,7 +911,7 @@ PROMPT;
 
         $finish_reason = $raw['choices'][0]['finish_reason'] ?? 'unknown';
         if (defined('WP_DEBUG') && WP_DEBUG) {
-            error_log('invocar_ia_para_cuerpo_pdf_informe - intento ' . $intento . ' respuesta insuficiente (finish_reason=' . $finish_reason . ', chars=' . strlen($contenido) . ')');
+            ticn_ia_log('invocar_ia_para_cuerpo_pdf_informe - intento ' . $intento . ' respuesta insuficiente (finish_reason=' . $finish_reason . ', chars=' . strlen($contenido) . ')');
         }
     }
 
@@ -960,7 +962,7 @@ function ejecutar_generacion_guia_job($payload) {
         update_field('aviso_legal_texto',         sanitize_textarea_field($resultado['aviso_legal'] ?? ''),  $post_id);
 
         // --- CUERPO PDF (llamada dedicada para no competir tokens con campos cortos) ---
-        error_log('[cuerpo_pdf] INICIO - post_id=' . $post_id . ' titulo=' . $resultado['titulo']);
+        ticn_ia_log('[cuerpo_pdf] INICIO - post_id=' . $post_id . ' titulo=' . $resultado['titulo']);
         $tematica_term_pdf   = get_term($payload['tematica_id']);
         $tematica_nombre_pdf = $tematica_term_pdf && !is_wp_error($tematica_term_pdf) ? $tematica_term_pdf->name : 'Tecnología';
         $cuerpo_html = invocar_ia_para_cuerpo_pdf(
@@ -972,9 +974,9 @@ function ejecutar_generacion_guia_job($payload) {
         );
         if (!empty($cuerpo_html)) {
             update_field('cuerpo_del_pdf', wp_kses_post($cuerpo_html), $post_id);
-            error_log('[cuerpo_pdf] OK - ' . strlen($cuerpo_html) . ' chars guardados en post_id=' . $post_id);
+            ticn_ia_log('[cuerpo_pdf] OK - ' . strlen($cuerpo_html) . ' chars guardados en post_id=' . $post_id);
         } else {
-            error_log('[cuerpo_pdf] VACIO - invocar_ia_para_cuerpo_pdf devolvio string vacío para post_id=' . $post_id);
+            ticn_ia_log('[cuerpo_pdf] VACIO - invocar_ia_para_cuerpo_pdf devolvio string vacío para post_id=' . $post_id);
         }
 
         // --- METADATA ---
@@ -1221,7 +1223,7 @@ PROMPT;
 
         $finish_reason = isset($raw['choices'][0]['finish_reason']) ? $raw['choices'][0]['finish_reason'] : 'unknown';
         if (defined('WP_DEBUG') && WP_DEBUG) {
-            error_log('invocar_ia_para_guia - intento ' . $intento . ' fallo al parsear (finish_reason=' . $finish_reason . '): ' . substr($texto, 0, 3000));
+            ticn_ia_log('invocar_ia_para_guia - intento ' . $intento . ' fallo al parsear (finish_reason=' . $finish_reason . '): ' . substr($texto, 0, 3000));
         }
         $ultimo_error_guia = $texto;
     }
@@ -1239,7 +1241,7 @@ PROMPT;
  */
 function invocar_ia_para_cuerpo_pdf($titulo, $tematica_nombre, $guion, $texto_oculto, $user_id) {
     set_time_limit(0);
-    error_log('[cuerpo_pdf] invocar_ia_para_cuerpo_pdf START - titulo=' . $titulo);
+    ticn_ia_log('[cuerpo_pdf] invocar_ia_para_cuerpo_pdf START - titulo=' . $titulo);
 
     $api_key = ticn_ia_openai_key();
 
@@ -1359,7 +1361,7 @@ PROMPT;
 
         if (is_wp_error($response)) {
             if (defined('WP_DEBUG') && WP_DEBUG) {
-                error_log('invocar_ia_para_cuerpo_pdf - error conexión intento ' . $intento . ': ' . $response->get_error_message());
+                ticn_ia_log('invocar_ia_para_cuerpo_pdf - error conexión intento ' . $intento . ': ' . $response->get_error_message());
             }
             continue;
         }
@@ -1381,7 +1383,7 @@ PROMPT;
 
         $finish_reason = $raw['choices'][0]['finish_reason'] ?? 'unknown';
         if (defined('WP_DEBUG') && WP_DEBUG) {
-            error_log('invocar_ia_para_cuerpo_pdf - intento ' . $intento . ' respuesta insuficiente (finish_reason=' . $finish_reason . ', chars=' . strlen($contenido) . ')');
+            ticn_ia_log('invocar_ia_para_cuerpo_pdf - intento ' . $intento . ' respuesta insuficiente (finish_reason=' . $finish_reason . ', chars=' . strlen($contenido) . ')');
         }
     }
 
@@ -1518,7 +1520,7 @@ PROMPT;
     
     if (is_wp_error($response)) {
         if (defined('WP_DEBUG') && WP_DEBUG) {
-            error_log('Error al generar contenido modulo 6: ' . $response->get_error_message());
+            ticn_ia_log('Error al generar contenido modulo 6: ' . $response->get_error_message());
         }
         return new WP_Error('api_error', 'Error de conexión con OpenAI: ' . $response->get_error_message());
     }
@@ -1527,7 +1529,7 @@ PROMPT;
     
     // Registrar consumo de tokens (Generador IA)
     if (isset($raw['usage']['total_tokens'])) {
-        error_log('Consumidos: ' . $raw['usage']['total_tokens']);
+        ticn_ia_log('Consumidos: ' . $raw['usage']['total_tokens']);
         if (!registrar_consumo_tokens($raw['usage']['total_tokens'], $payload['user_id'])) {
             return new WP_Error('token_limit', 'Se ha alcanzado el límite diario de tokens de OpenAI.');
         }
@@ -1556,7 +1558,7 @@ PROMPT;
     
     if (empty($content_json['titulo']) || empty($content_json['contenido_html'])) {
         if (defined('WP_DEBUG') && WP_DEBUG) {
-            error_log('Fallo al parsear estructura: ' . substr($texto_respuesta, 0, 500));
+            ticn_ia_log('Fallo al parsear estructura: ' . substr($texto_respuesta, 0, 500));
         }
         return new WP_Error('parsing_error', 'El modelo repondió, pero no cumplió con los delimitadores esperados de Título y Contenido.');
     }
@@ -1619,7 +1621,7 @@ function custom_eliminar_contenido_ia_endpoint($request) {
         return new WP_Error('forbidden', 'Este contenido no fue generado por IA.', array('status' => 403));
     }
     
-    $result = wp_delete_post($post_id, true); // true = borrado definitivo (no papelera)
+    $result = ticn_ia_borrar_post($post_id, 'contenido_ia'); // [ticn-ia] a la papelera; antes borrado definitivo
     
     if (!$result) {
         return new WP_Error('delete_error', 'No se pudo eliminar el contenido.', array('status' => 500));
@@ -1887,7 +1889,7 @@ add_action('cron_revisar_inactividad_diaria', 'ejecutar_procesos_inactividad_ia'
  */
 function ejecutar_procesos_inactividad_ia() {
     if (ticn_ia_cron_disabled()) return; // Interruptor TICN_DISABLE_IA_CRON (wp-config)
-    error_log('[Inactividad IA] Iniciando proceso diario...');
+    ticn_ia_log('[Inactividad IA] Iniciando proceso diario...');
     
     // 1. Marcar nuevos inactivos (5 días sin cambios)
     $inactivos_detectados = marcar_borradores_inactivos();
@@ -1895,7 +1897,7 @@ function ejecutar_procesos_inactividad_ia() {
     // 2. Eliminar inactivos antiguos (10 días en estado inactivo)
     $eliminados = procesar_eliminacion_inactivos();
     
-    error_log("[Inactividad IA] Proceso finalizado. Detectados: $inactivos_detectados, Eliminados: $eliminados");
+    ticn_ia_log("[Inactividad IA] Proceso finalizado. Detectados: $inactivos_detectados, Eliminados: $eliminados");
 }
 
 /**
@@ -1984,7 +1986,7 @@ function procesar_eliminacion_inactivos() {
                 delete_post_meta($post->ID, '_ia_fecha_inactivacion');
                 continue;
             }
-            error_log("[Inactividad IA] Eliminando post ID {$post->ID} por inactividad prolongada (>" . ticn_ia_dias_borrado_inactivos() . " días)");
+            ticn_ia_log("[Inactividad IA] Eliminando post ID {$post->ID} por inactividad prolongada (>" . ticn_ia_dias_borrado_inactivos() . " días)");
             // [ticn-ia] A la papelera (recuperable). Para borrado definitivo: filtro ticn_ia_inactividad_borrado_definitivo.
             if (apply_filters('ticn_ia_inactividad_borrado_definitivo', false, $post)) {
                 wp_delete_post($post->ID, true);
@@ -2011,7 +2013,8 @@ function notificar_inactividad_editorial($posts) {
     $lista_html = '<ul>';
     foreach ($posts as $post) {
         $url_edit = get_edit_post_link($post->ID, 'raw');
-        $lista_html .= "<li><strong>{$post->post_title}</strong> (ID: {$post->ID}) - <a href=\"$url_edit\">Revisar/Reactivar</a></li>";
+        // [ticn-ia] Título y enlace escapados (el título lo genera la IA).
+        $lista_html .= '<li><strong>' . esc_html($post->post_title) . '</strong> (ID: ' . (int) $post->ID . ') - <a href="' . esc_url($url_edit) . '">Revisar/Reactivar</a></li>';
     }
     $lista_html .= '</ul>';
 

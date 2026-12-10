@@ -1,5 +1,7 @@
 <?php
 
+defined( 'ABSPATH' ) || exit; // [ticn-ia] sin acceso directo
+
 /**
  * MÓDULO 5: Recomendación Automática de Contenido Externo
  * Funciones de Base de Datos y Similitud del Coseno Vectorial para MySQL Nativo
@@ -44,7 +46,7 @@ function mod5_traducir_titulos($noticias, $api_key) {
     ));
 
     if (is_wp_error($response)) {
-        error_log('[Mod5 Traducción] Error OpenAI: ' . $response->get_error_message());
+        ticn_ia_log('[Mod5 Traducción] Error OpenAI: ' . $response->get_error_message());
         return $noticias;
     }
 
@@ -55,7 +57,7 @@ function mod5_traducir_titulos($noticias, $api_key) {
     $traducidos = json_decode($contenido, true);
 
     if (!is_array($traducidos) || count($traducidos) !== count($noticias)) {
-        error_log('[Mod5 Traducción] Respuesta inválida. Usando títulos originales.');
+        ticn_ia_log('[Mod5 Traducción] Respuesta inválida. Usando títulos originales.');
         return $noticias;
     }
 
@@ -68,7 +70,7 @@ function mod5_traducir_titulos($noticias, $api_key) {
     }
     unset($n);
 
-    error_log('[Mod5 Traducción] ' . count($noticias) . ' títulos traducidos.');
+    ticn_ia_log('[Mod5 Traducción] ' . count($noticias) . ' títulos traducidos.');
     return $noticias;
 }
 
@@ -224,7 +226,7 @@ function generar_vector_embedding_openai($texto) {
     $api_key = mod5_openai_key();
 
     if (empty($api_key)) {
-        error_log('[Embeddings] Error: API Key de OpenAI no configurada en los ajustes.');
+        ticn_ia_log('[Embeddings] Error: API Key de OpenAI no configurada en los ajustes.');
         return false;
     }
     
@@ -252,7 +254,7 @@ function generar_vector_embedding_openai($texto) {
     ));
 
     if (is_wp_error($response)) {
-        error_log('[Embeddings] Error: ' . $response->get_error_message());
+        ticn_ia_log('[Embeddings] Error: ' . $response->get_error_message());
         return false;
     }
 
@@ -285,15 +287,15 @@ function guardar_embedding_al_publicar($post_id, $post, $update) {
     }
     $allowed_cpts = ticn_ia_publicar_tipos();
     if (!in_array($post->post_type, $allowed_cpts, true)) {
-        error_log('[Mod5] Post ID ' . $post_id . ' ignorado: tipo "' . $post->post_type . '" no está en allowed_cpts.');
+        ticn_ia_log('[Mod5] Post ID ' . $post_id . ' ignorado: tipo "' . $post->post_type . '" no está en allowed_cpts.');
         return;
     }
 
     if ($post->post_status !== 'publish') {
-        error_log('[Mod5] Post ID ' . $post_id . ' ignorado: estado "' . $post->post_status . '" (se requiere publish).');
+        ticn_ia_log('[Mod5] Post ID ' . $post_id . ' ignorado: estado "' . $post->post_status . '" (se requiere publish).');
         return;
     }
-    error_log('[Mod5] Procesando post ID ' . $post_id . ' tipo "' . $post->post_type . '"...');
+    ticn_ia_log('[Mod5] Procesando post ID ' . $post_id . ' tipo "' . $post->post_type . '"...');
     
     // Verificamos si realmente la data cambió o hace falta generarlo:
     // Podríamos usar metadatos para checkear el hash del contenido, pero por ahora lo hacemos síncrono.
@@ -304,7 +306,7 @@ function guardar_embedding_al_publicar($post_id, $post, $update) {
     $vector = generar_vector_embedding_openai($texto_a_vectorizar);
 
     if (!$vector || !is_array($vector)) {
-        error_log('[Mod5] Error: no se obtuvo embedding de OpenAI para post ID ' . $post_id . '. Verifica la API key y la respuesta de OpenAI.');
+        ticn_ia_log('[Mod5] Error: no se obtuvo embedding de OpenAI para post ID ' . $post_id . '. Verifica la API key y la respuesta de OpenAI.');
         return;
     }
 
@@ -335,11 +337,11 @@ function guardar_embedding_al_publicar($post_id, $post, $update) {
         // Limpiamos caché de recomendados de este post
         delete_transient('tic_recomendados_' . $post_id);
 
-        error_log('[Mod5] Embedding guardado para post ID ' . $post_id . '. Programando tarea async de relacionados...');
+        ticn_ia_log('[Mod5] Embedding guardado para post ID ' . $post_id . '. Programando tarea async de relacionados...');
 
         // Ajustes: rellenado automático de relacionados (traducción IA + RSS) desactivado.
         if (!ticn_ia_publicar_relacionados_activo()) {
-            error_log('[Mod5] Relacionados automáticos desactivados en ajustes. Post ID ' . $post_id . '.');
+            ticn_ia_log('[Mod5] Relacionados automáticos desactivados en ajustes. Post ID ' . $post_id . '.');
             return;
         }
 
@@ -347,7 +349,7 @@ function guardar_embedding_al_publicar($post_id, $post, $update) {
         // Esto evita sobrescribir datos editados manualmente o generados anteriormente.
         $ya_tiene_relacionados = get_field('field_69c6c5a542d1c', $post_id);
         if (!empty($ya_tiene_relacionados)) {
-            error_log('[Mod5] Post ID ' . $post_id . ' ya tiene relacionados (' . count($ya_tiene_relacionados) . '). Omitiendo tarea async.');
+            ticn_ia_log('[Mod5] Post ID ' . $post_id . ' ya tiene relacionados (' . count($ya_tiene_relacionados) . '). Omitiendo tarea async.');
             return;
         }
 
@@ -405,7 +407,7 @@ function mod5_generar_embeddings_batch($request) {
 
         if (!$vector || !is_array($vector)) {
             $errores++;
-            error_log('[Mod5 Batch] Error embedding post ID ' . $post->ID);
+            ticn_ia_log('[Mod5 Batch] Error embedding post ID ' . $post->ID);
             continue;
         }
 
@@ -446,20 +448,20 @@ add_action('mod5_llenar_relacionados', 'mod5_llenar_relacionados_callback');
 function mod5_llenar_relacionados_callback($post_id) {
     // Si se desactivó en ajustes después de programarse, no ejecutar (evita llamadas a OpenAI en cola).
     if (!ticn_ia_publicar_relacionados_activo()) {
-        error_log('[Mod5 Async] Relacionados automáticos desactivados en ajustes. Post ID ' . $post_id . ' omitido.');
+        ticn_ia_log('[Mod5 Async] Relacionados automáticos desactivados en ajustes. Post ID ' . $post_id . ' omitido.');
         return;
     }
 
     $post = get_post($post_id);
     if (!$post || $post->post_status !== 'publish') {
-        error_log('[Mod5 Async] Post ID ' . $post_id . ' no encontrado o no publicado. Abortando.');
+        ticn_ia_log('[Mod5 Async] Post ID ' . $post_id . ' no encontrado o no publicado. Abortando.');
         return;
     }
 
     // Doble verificación: si entre la programación y la ejecución alguien ya llenó el campo, abortar.
     $ya_tiene = get_field('field_69c6c5a542d1c', $post_id);
     if (!empty($ya_tiene)) {
-        error_log('[Mod5 Async] Post ID ' . $post_id . ' ya tiene relacionados al ejecutar. Abortando.');
+        ticn_ia_log('[Mod5 Async] Post ID ' . $post_id . ' ya tiene relacionados al ejecutar. Abortando.');
         return;
     }
 
@@ -471,13 +473,13 @@ function mod5_llenar_relacionados_callback($post_id) {
     );
 
     if (!$vector_json) {
-        error_log('[Mod5 Async] No hay embedding para post ID ' . $post_id . '. Abortando.');
+        ticn_ia_log('[Mod5 Async] No hay embedding para post ID ' . $post_id . '. Abortando.');
         return;
     }
 
     $vector = json_decode($vector_json, true);
     if (!is_array($vector)) {
-        error_log('[Mod5 Async] Embedding inválido para post ID ' . $post_id . '. Abortando.');
+        ticn_ia_log('[Mod5 Async] Embedding inválido para post ID ' . $post_id . '. Abortando.');
         return;
     }
 
@@ -559,7 +561,7 @@ function mod5_llenar_relacionados_callback($post_id) {
         );
     }
 
-    error_log('[Mod5 Async] Pools para post ID ' . $post_id . ': '
+    ticn_ia_log('[Mod5 Async] Pools para post ID ' . $post_id . ': '
         . count($pool_internos) . ' internos, ' . count($pool_externos) . ' externos');
 
     // --- LISTA FINAL: mínimo 5, reparto base 3 internos + 2 externos ---
@@ -581,11 +583,11 @@ function mod5_llenar_relacionados_callback($post_id) {
     }
 
     if (empty($acf_relacionados)) {
-        error_log('[Mod5 Async] Sin relacionados para post ID ' . $post_id . '. No se actualiza el campo.');
+        ticn_ia_log('[Mod5 Async] Sin relacionados para post ID ' . $post_id . '. No se actualiza el campo.');
         return;
     }
 
     $resultado = update_field('field_69c6c5a542d1c', $acf_relacionados, $post_id);
-    error_log('[Mod5 Async] update_field relacionados post ID ' . $post_id . ': '
+    ticn_ia_log('[Mod5 Async] update_field relacionados post ID ' . $post_id . ': '
         . ($resultado ? 'OK (' . count($acf_relacionados) . ' items)' : 'FALLÓ'));
 }

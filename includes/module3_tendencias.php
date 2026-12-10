@@ -1,4 +1,6 @@
 <?php
+
+defined( 'ABSPATH' ) || exit; // [ticn-ia] sin acceso directo
 /**
  * MÓDULO 3 — Análisis Predictivo de Tendencias
  * Detecta oportunidades editoriales a partir de señales externas (Google Trends,
@@ -43,7 +45,7 @@ add_action('transition_post_status', function ($new_status, $old_status, $post) 
     }
 
     mod3_actualizar_estado_propuesta($propuesta_id, 'publicado', 0);
-    error_log('[Mod3] Propuesta #' . $propuesta_id . ' actualizada a "publicado" tras publicación automática.');
+    ticn_ia_log('[Mod3] Propuesta #' . $propuesta_id . ' actualizada a "publicado" tras publicación automática.');
 }, 10, 3);
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -86,7 +88,7 @@ function mod3_obtener_google_trends(string $geo = 'ES', int $limite = 20): array
     $response = wp_remote_get($url, array('timeout' => 15, 'sslverify' => false));
 
     if (is_wp_error($response)) {
-        error_log('[Mod3] Error Google Trends RSS: ' . $response->get_error_message());
+        ticn_ia_log('[Mod3] Error Google Trends RSS: ' . $response->get_error_message());
         return array();
     }
 
@@ -134,7 +136,7 @@ function mod3_obtener_google_trends(string $geo = 'ES', int $limite = 20): array
     }
 
     set_transient($cache_key, $items, 6 * HOUR_IN_SECONDS);
-    error_log('[Mod3] Google Trends: ' . count($items) . ' tendencias obtenidas.');
+    ticn_ia_log('[Mod3] Google Trends: ' . count($items) . ' tendencias obtenidas.');
     return $items;
 }
 
@@ -358,7 +360,7 @@ PROMPT;
     ));
 
     if (is_wp_error($response)) {
-        error_log('[Mod3] Error OpenAI: ' . $response->get_error_message());
+        ticn_ia_log('[Mod3] Error OpenAI: ' . $response->get_error_message());
         return $response;
     }
 
@@ -377,11 +379,11 @@ PROMPT;
     $propuestas = json_decode($content, true);
 
     if (!is_array($propuestas) || empty($propuestas)) {
-        error_log('[Mod3] Respuesta IA no es JSON array válido: ' . substr($content, 0, 300));
+        ticn_ia_log('[Mod3] Respuesta IA no es JSON array válido: ' . substr($content, 0, 300));
         return new WP_Error('ia_parse_error', 'La IA no devolvió un array JSON válido.');
     }
 
-    error_log('[Mod3] IA devolvió ' . count($propuestas) . ' propuestas.');
+    ticn_ia_log('[Mod3] IA devolvió ' . count($propuestas) . ' propuestas.');
     return $propuestas;
 }
 
@@ -413,7 +415,7 @@ function mod3_guardar_propuesta(array $propuesta, int $user_id, int $job_id = 0)
         ),
     ));
     if (!empty($existe)) {
-        error_log('[Mod3] Propuesta duplicada omitida: "' . $keyword . '"');
+        ticn_ia_log('[Mod3] Propuesta duplicada omitida: "' . $keyword . '"');
         return (int) $existe[0];
     }
 
@@ -471,7 +473,7 @@ function mod3_guardar_propuesta(array $propuesta, int $user_id, int $job_id = 0)
     ), true);
 
     if (is_wp_error($post_id)) {
-        error_log('[Mod3] Error guardando propuesta: ' . $post_id->get_error_message());
+        ticn_ia_log('[Mod3] Error guardando propuesta: ' . $post_id->get_error_message());
         return 0;
     }
 
@@ -491,7 +493,7 @@ function mod3_guardar_propuesta(array $propuesta, int $user_id, int $job_id = 0)
     update_post_meta($post_id, '_mod3_user_id',          $user_id);
     update_post_meta($post_id, '_mod3_fecha_analisis',   current_time('c'));
 
-    error_log('[Mod3] Propuesta guardada ID=' . $post_id . ' keyword="' . $keyword . '" score=' . $score);
+    ticn_ia_log('[Mod3] Propuesta guardada ID=' . $post_id . ' keyword="' . $keyword . '" score=' . $score);
     return $post_id;
 }
 
@@ -749,7 +751,7 @@ function mod3_aprobar_propuesta_y_lanzar_contenido(int $propuesta_id, int $user_
         if (!is_wp_error($job_id)) {
             $job_ids[] = $job_id;
         } else {
-            error_log('[Mod3] Error creando job para "' . $tipo . '": ' . $job_id->get_error_message());
+            ticn_ia_log('[Mod3] Error creando job para "' . $tipo . '": ' . $job_id->get_error_message());
         }
     }
 
@@ -800,10 +802,10 @@ function mod3_ejecutar_analisis_tendencias_job(array $job) {
         }
     }
 
-    error_log('[Mod3] Iniciando recolección de señales...');
+    ticn_ia_log('[Mod3] Iniciando recolección de señales...');
     $senales = mod3_recolectar_senales($config, $api_key);
 
-    error_log('[Mod3] Analizando con IA...');
+    ticn_ia_log('[Mod3] Analizando con IA...');
     $propuestas = mod3_analizar_con_ia($senales, $config, $api_key);
 
     if (is_wp_error($propuestas)) {
@@ -834,7 +836,7 @@ function mod3_ejecutar_analisis_tendencias_job(array $job) {
         );
     }
 
-    error_log('[Mod3] Análisis completado. Propuestas creadas: ' . count($ids_creados));
+    ticn_ia_log('[Mod3] Análisis completado. Propuestas creadas: ' . count($ids_creados));
 
     return array(
         'propuestas_creadas' => count($ids_creados),
@@ -881,7 +883,7 @@ function mod3_verificar_completitud_propuesta(int $propuesta_id): void {
     if ($todos_terminados) {
         $nuevo_estado = $hay_errores ? 'completada_con_errores' : 'completada';
         mod3_actualizar_estado_propuesta($propuesta_id, $nuevo_estado, 0);
-        error_log('[Mod3] Propuesta #' . $propuesta_id . ' marcada como "' . $nuevo_estado . '"');
+        ticn_ia_log('[Mod3] Propuesta #' . $propuesta_id . ' marcada como "' . $nuevo_estado . '"');
     }
 }
 

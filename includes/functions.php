@@ -1,4 +1,6 @@
 <?php
+
+defined( 'ABSPATH' ) || exit; // [ticn-ia] sin acceso directo
 /**
  * Interruptor de las tareas automáticas de IA (auditoría diaria, inactividad y
  * cola de jobs en background). En wp-config.php:
@@ -237,8 +239,8 @@ function auto_login_usuario_wordpress($user_id) {
 
     $current_user = wp_get_current_user();
     
-    error_log('Usuario encontrado: ' . $user->user_login);
-    error_log('Usuario actual: ' . $current_user->user_login);
+    ticn_ia_log('Usuario encontrado: ' . $user->user_login);
+    ticn_ia_log('Usuario actual: ' . $current_user->user_login);
 
     // Establecer el usuario actual
     wp_set_current_user($user_id, $user->user_login);
@@ -347,7 +349,7 @@ function crear_log_accion($accion, $url = '', $categoria_utilizada = '', $prompt
     if (is_wp_error($log_id) || $log_id === 0) {
         // Si falla la creación, loguear error pero no interrumpir el flujo
         if (defined('WP_DEBUG') && WP_DEBUG) {
-            error_log('Error al crear log: ' . (is_wp_error($log_id) ? $log_id->get_error_message() : 'ID inválido'));
+            ticn_ia_log('Error al crear log: ' . (is_wp_error($log_id) ? $log_id->get_error_message() : 'ID inválido'));
         }
         return false;
     }
@@ -444,7 +446,7 @@ function registrar_tiempo_ejecucion($operacion, $tiempo_segundos, $info_contextu
     }
     
     // Registrar en los logs de WordPress usando error_log
-    error_log($mensaje);
+    ticn_ia_log($mensaje);
 }
 
 /*
@@ -609,7 +611,7 @@ function custom_crear_usuario_endpoint($request) {
         // Si hubo un error al enviar el correo, loguear pero no fallar la creación del usuario
         if (is_wp_error($resultado_correo)) {
             if (defined('WP_DEBUG') && WP_DEBUG) {
-                error_log('Error al enviar correo de generación de contraseña para usuario ID: ' . $user_id . ' - ' . $resultado_correo->get_error_message());
+                ticn_ia_log('Error al enviar correo de generación de contraseña para usuario ID: ' . $user_id . ' - ' . $resultado_correo->get_error_message());
             }
             
             return array(
@@ -775,7 +777,7 @@ function custom_eliminar_landing_endpoint($request) {
         return new WP_Error('forbidden', 'Solo se pueden eliminar páginas con template de landing.', array('status' => 403));
     }
 
-    $result = wp_delete_post($landing_id, true);
+    $result = ticn_ia_borrar_post($landing_id, 'landing'); // [ticn-ia] a la papelera; antes borrado definitivo
 
     if (!$result) {
         return new WP_Error('cannot_delete', 'No se pudo eliminar la landing.', array('status' => 400));
@@ -1461,7 +1463,7 @@ function enviar_correo($destinatario, $asunto, $contenido) {
     // Enviar correo usando wp_mail
     $enviado = wp_mail($destinatario, $asunto, $contenido, $headers);
 
-    error_log( $enviado ? 'Enviado: true' : 'Enviado: false' );
+    ticn_ia_log( $enviado ? 'Enviado: true' : 'Enviado: false' );
 
     if (!$enviado) {
         return new WP_Error('email_failed', 'No se pudo enviar el correo electrónico.', array('status' => 500));
@@ -1570,7 +1572,7 @@ function custom_reestablecer_contrasena_endpoint($request) {
     if (is_wp_error($resultado_correo)) {
         // Log del error para debugging (solo en modo debug)
         if (defined('WP_DEBUG') && WP_DEBUG) {
-            error_log('Error al enviar correo de reestablecimiento: ' . $resultado_correo->get_error_message());
+            ticn_ia_log('Error al enviar correo de reestablecimiento: ' . $resultado_correo->get_error_message());
         }
         
         // Por seguridad, no revelar el error específico al usuario
@@ -1871,7 +1873,7 @@ function custom_generar_enlace_reestablecer_endpoint($request) {
     // Si hubo un error al enviar el correo, loguear pero retornar el enlace de todas formas
     if (is_wp_error($resultado_correo)) {
         if (defined('WP_DEBUG') && WP_DEBUG) {
-            error_log('Error al enviar correo de reestablecimiento para usuario ID: ' . $user_id . ' - ' . $resultado_correo->get_error_message());
+            ticn_ia_log('Error al enviar correo de reestablecimiento para usuario ID: ' . $user_id . ' - ' . $resultado_correo->get_error_message());
         }
         
         return array(
@@ -2283,7 +2285,7 @@ function registrar_consumo_tokens($tokens_usados, $user_id = null) {
     if (empty($consumidos)) $consumidos = 0;
     
     $consumidos += $tokens_usados;
-    error_log('Consumidos: ' . $consumidos);
+    ticn_ia_log('Consumidos: ' . $consumidos);
     update_field('tokens_consumidos', $consumidos, 'option');
 
     return verificar_limite_tokens($user_id);
@@ -2338,7 +2340,7 @@ function generar_propuestas_ia_full($request) {
 
     // VERIFICACIÓN DE LÍMITE DE PROPUESTAS PENDIENTES
     // Antes de ejecutar la auditoría, verificar que no haya demasiadas propuestas sin responder
-    error_log('puede ejecutar auditoria: ' . puede_ejecutar_auditoria());
+    ticn_ia_log('puede ejecutar auditoria: ' . puede_ejecutar_auditoria());
     if (!puede_ejecutar_auditoria()) {
         $pendientes = contar_propuestas_pendientes();
         $limite = get_field('maximo_propuestas_pendientes', 'option');
@@ -2978,7 +2980,7 @@ function crear_post_auditoria($post_id_origen, $tipo_accion, $publicacion_relaci
     
     if (is_wp_error($auditoria_id) || $auditoria_id === 0) {
         if (defined('WP_DEBUG') && WP_DEBUG) {
-            error_log('Error al crear post de auditoría: ' . (is_wp_error($auditoria_id) ? $auditoria_id->get_error_message() : 'ID inválido'));
+            ticn_ia_log('Error al crear post de auditoría: ' . (is_wp_error($auditoria_id) ? $auditoria_id->get_error_message() : 'ID inválido'));
         }
         return false;
     }
@@ -3275,7 +3277,7 @@ function generar_contenido_vigente($titulo, $contenido_original, $estado_actual,
 
     if (is_wp_error($response)) {
         if (defined('WP_DEBUG') && WP_DEBUG) {
-            error_log('Error al generar contenido vigente: ' . $response->get_error_message());
+            ticn_ia_log('Error al generar contenido vigente: ' . $response->get_error_message());
         }
         return false;
     }
@@ -3292,7 +3294,7 @@ function generar_contenido_vigente($titulo, $contenido_original, $estado_actual,
     // Manejo de errores básicos de respuesta
     if (!isset($raw['choices'][0]['message']['content'])) {
         if (defined('WP_DEBUG') && WP_DEBUG) {
-            error_log('Error: Respuesta inválida al generar contenido vigente');
+            ticn_ia_log('Error: Respuesta inválida al generar contenido vigente');
         }
         return false;
     }
@@ -3313,7 +3315,7 @@ function generar_contenido_vigente($titulo, $contenido_original, $estado_actual,
     // Si el contenido está vacío o es muy corto, retornar false
     if (empty($contenido_generado) || strlen($contenido_generado) < 100) {
         if (defined('WP_DEBUG') && WP_DEBUG) {
-            error_log('Error: Contenido generado demasiado corto o vacío');
+            ticn_ia_log('Error: Contenido generado demasiado corto o vacío');
         }
         return false;
     }
@@ -3495,7 +3497,7 @@ function generar_contenido_fusionado($titulo_principal, $titulos_combinados, $co
 
     if (is_wp_error($response)) {
         if (defined('WP_DEBUG') && WP_DEBUG) {
-            error_log('Error al generar contenido fusionado: ' . $response->get_error_message());
+            ticn_ia_log('Error al generar contenido fusionado: ' . $response->get_error_message());
         }
         return false;
     }
@@ -3512,7 +3514,7 @@ function generar_contenido_fusionado($titulo_principal, $titulos_combinados, $co
     // Manejo de errores básicos de respuesta
     if (!isset($raw['choices'][0]['message']['content'])) {
         if (defined('WP_DEBUG') && WP_DEBUG) {
-            error_log('Error: Respuesta inválida al generar contenido fusionado');
+            ticn_ia_log('Error: Respuesta inválida al generar contenido fusionado');
         }
         return false;
     }
@@ -3533,7 +3535,7 @@ function generar_contenido_fusionado($titulo_principal, $titulos_combinados, $co
     // Si el contenido está vacío o es muy corto, retornar false
     if (empty($contenido_generado) || strlen($contenido_generado) < 100) {
         if (defined('WP_DEBUG') && WP_DEBUG) {
-            error_log('Error: Contenido fusionado generado demasiado corto o vacío');
+            ticn_ia_log('Error: Contenido fusionado generado demasiado corto o vacío');
         }
         return false;
     }
@@ -3880,13 +3882,13 @@ function buscar_imagen_en_web($titulo, $keywords = '') {
         ));
         
         if (is_wp_error($response)) {
-            error_log('[Búsqueda imagen web] Error al buscar imagen en Pexels API - Query: ' . $query . ' | Error: ' . $response->get_error_message());
+            ticn_ia_log('[Búsqueda imagen web] Error al buscar imagen en Pexels API - Query: ' . $query . ' | Error: ' . $response->get_error_message());
         } else {
             $body = json_decode(wp_remote_retrieve_body($response), true);
             if (!empty($body['photos'][0]['src']['large'])) {
                 return $body['photos'][0]['src']['large'];
             } else {
-                error_log('[Búsqueda imagen web] Pexels API no encontró imágenes - Query: ' . $query . ' | Respuesta: ' . (isset($body['total_results']) ? 'Total resultados: ' . $body['total_results'] : 'Sin resultados'));
+                ticn_ia_log('[Búsqueda imagen web] Pexels API no encontró imágenes - Query: ' . $query . ' | Respuesta: ' . (isset($body['total_results']) ? 'Total resultados: ' . $body['total_results'] : 'Sin resultados'));
             }
         }
     }
@@ -3902,7 +3904,7 @@ function buscar_imagen_en_web($titulo, $keywords = '') {
     ));
     
     if (is_wp_error($response)) {
-        error_log('[Búsqueda imagen web] Error al buscar imagen en Unsplash Source - Query: ' . $query . ' | URL: ' . $unsplash_url . ' | Error: ' . $response->get_error_message());
+        ticn_ia_log('[Búsqueda imagen web] Error al buscar imagen en Unsplash Source - Query: ' . $query . ' | URL: ' . $unsplash_url . ' | Error: ' . $response->get_error_message());
     } else {
         $response_code = wp_remote_retrieve_response_code($response);
         // Unsplash Source redirige (302) a la imagen real, así que aceptamos códigos 200 y 302
@@ -3914,12 +3916,12 @@ function buscar_imagen_en_web($titulo, $keywords = '') {
             }
             return $unsplash_url;
         } else {
-            error_log('[Búsqueda imagen web] Unsplash Source retornó código de error - Query: ' . $query . ' | URL: ' . $unsplash_url . ' | Código HTTP: ' . $response_code);
+            ticn_ia_log('[Búsqueda imagen web] Unsplash Source retornó código de error - Query: ' . $query . ' | URL: ' . $unsplash_url . ' | Código HTTP: ' . $response_code);
         }
     }
     
     // Si todo falla, retornar false
-    error_log('[Búsqueda imagen web] No se pudo encontrar imagen en la web - Título: ' . $titulo . ' | Query: ' . $query . ' | Se intentó Pexels y Unsplash');
+    ticn_ia_log('[Búsqueda imagen web] No se pudo encontrar imagen en la web - Título: ' . $titulo . ' | Query: ' . $query . ' | Se intentó Pexels y Unsplash');
     return false;
 }
 
@@ -3933,7 +3935,7 @@ function buscar_imagen_en_web($titulo, $keywords = '') {
  */
 function descargar_y_añadir_imagen_wordpress($url_imagen, $titulo_post, $alt_text = '') {
     if (empty($url_imagen)) {
-        error_log('[Descarga imagen web] Error: URL de imagen vacía - Título post: ' . $titulo_post . ' | No se puede descargar imagen sin URL');
+        ticn_ia_log('[Descarga imagen web] Error: URL de imagen vacía - Título post: ' . $titulo_post . ' | No se puede descargar imagen sin URL');
         return false;
     }
     
@@ -3946,7 +3948,7 @@ function descargar_y_añadir_imagen_wordpress($url_imagen, $titulo_post, $alt_te
         ));
         
         if (is_wp_error($response)) {
-            error_log('[Descarga imagen web] Error al obtener redirección de Unsplash - URL: ' . $url_imagen . ' | Error: ' . $response->get_error_message());
+            ticn_ia_log('[Descarga imagen web] Error al obtener redirección de Unsplash - URL: ' . $url_imagen . ' | Error: ' . $response->get_error_message());
         } else {
             // Obtener la URL final después de todas las redirecciones
             $final_url = wp_remote_retrieve_header($response, 'location');
@@ -3958,7 +3960,7 @@ function descargar_y_añadir_imagen_wordpress($url_imagen, $titulo_post, $alt_te
                 } else {
                     // Intentar obtener la URL real desde el body si es necesario
                     // Por ahora, usar la URL original y dejar que download_url maneje la redirección
-                    error_log('[Descarga imagen web] Advertencia: No se pudo obtener URL final de Unsplash - URL original: ' . $url_imagen . ' | Se intentará descargar directamente');
+                    ticn_ia_log('[Descarga imagen web] Advertencia: No se pudo obtener URL final de Unsplash - URL original: ' . $url_imagen . ' | Se intentará descargar directamente');
                 }
             } else {
                 $url_imagen = $final_url;
@@ -3976,7 +3978,7 @@ function descargar_y_añadir_imagen_wordpress($url_imagen, $titulo_post, $alt_te
     
     if (is_wp_error($tmp)) {
         $error_message = $tmp->get_error_message();
-        error_log('[Descarga imagen web] Error al descargar imagen desde la web - Título post: ' . $titulo_post . ' | URL: ' . $url_imagen . ' | Error: ' . $error_message);
+        ticn_ia_log('[Descarga imagen web] Error al descargar imagen desde la web - Título post: ' . $titulo_post . ' | URL: ' . $url_imagen . ' | Error: ' . $error_message);
         return false;
     }
     
@@ -4017,7 +4019,7 @@ function descargar_y_añadir_imagen_wordpress($url_imagen, $titulo_post, $alt_te
     
     if (is_wp_error($attachment_id)) {
         $error_message = $attachment_id->get_error_message();
-        error_log('[Descarga imagen web] Error al añadir imagen descargada a WordPress - Título post: ' . $titulo_post . ' | Archivo: ' . $filename . ' | Error: ' . $error_message);
+        ticn_ia_log('[Descarga imagen web] Error al añadir imagen descargada a WordPress - Título post: ' . $titulo_post . ' | Archivo: ' . $filename . ' | Error: ' . $error_message);
         return false;
     }
     
@@ -4029,7 +4031,7 @@ function descargar_y_añadir_imagen_wordpress($url_imagen, $titulo_post, $alt_te
     $image_url = wp_get_attachment_image_url($attachment_id, 'full');
     
     if (!$image_url) {
-        error_log('[Descarga imagen web] Error al obtener URL de imagen añadida - Título post: ' . $titulo_post . ' | Attachment ID: ' . $attachment_id);
+        ticn_ia_log('[Descarga imagen web] Error al obtener URL de imagen añadida - Título post: ' . $titulo_post . ' | Attachment ID: ' . $attachment_id);
         return false;
     }
     
@@ -4062,10 +4064,10 @@ function obtener_o_buscar_imagen_para_contenido($post_id, $titulo) {
         $imagen_info = descargar_y_añadir_imagen_wordpress($url_imagen, $titulo);
         
         if ($imagen_info) {
-            error_log('[Descarga imagen web] Imagen descargada y añadida exitosamente - Título post: ' . $titulo . ' | Attachment ID: ' . $imagen_info['attachment_id'] . ' | URL origen: ' . $url_imagen);
+            ticn_ia_log('[Descarga imagen web] Imagen descargada y añadida exitosamente - Título post: ' . $titulo . ' | Attachment ID: ' . $imagen_info['attachment_id'] . ' | URL origen: ' . $url_imagen);
             return $imagen_info;
         } else {
-            error_log('[Descarga imagen web] Error al descargar/añadir imagen encontrada - Título post: ' . $titulo . ' | URL encontrada: ' . $url_imagen);
+            ticn_ia_log('[Descarga imagen web] Error al descargar/añadir imagen encontrada - Título post: ' . $titulo . ' | URL encontrada: ' . $url_imagen);
         }
     }
     
@@ -4333,8 +4335,8 @@ function custom_desechar_propuesta_endpoint($request) {
         );
     }
     
-    // Eliminar el post permanentemente
-    $deleted = wp_delete_post($post_id, true);
+    // [ticn-ia] A la papelera (antes: borrado definitivo)
+    $deleted = ticn_ia_borrar_post($post_id, 'propuesta_auditoria');
     
     restore_current_blog();
     
@@ -4590,7 +4592,7 @@ function analizar_contenido_para_taxonomias($titulo, $contenido, $api_key, $cate
     
     if (empty($datos_disponibles)) {
         if (defined('WP_DEBUG') && WP_DEBUG) {
-            error_log('No hay taxonomías u opciones ACF disponibles para asignar');
+            ticn_ia_log('No hay taxonomías u opciones ACF disponibles para asignar');
         }
         return false;
     }
@@ -4749,7 +4751,7 @@ PROMPT;
     
     if (is_wp_error($response)) {
         if (defined('WP_DEBUG') && WP_DEBUG) {
-            error_log('Error al analizar contenido para taxonomías: ' . $response->get_error_message());
+            ticn_ia_log('Error al analizar contenido para taxonomías: ' . $response->get_error_message());
         }
         return false;
     }
@@ -4767,7 +4769,7 @@ PROMPT;
     
     if (!isset($raw['choices'][0]['message']['content'])) {
         if (defined('WP_DEBUG') && WP_DEBUG) {
-            error_log('Error: Respuesta inválida al analizar contenido para taxonomías');
+            ticn_ia_log('Error: Respuesta inválida al analizar contenido para taxonomías');
         }
         return false;
     }
@@ -4785,8 +4787,8 @@ PROMPT;
     
     if (json_last_error() !== JSON_ERROR_NONE) {
         if (defined('WP_DEBUG') && WP_DEBUG) {
-            error_log('Error al decodificar JSON de taxonomías: ' . json_last_error_msg());
-            error_log('Contenido recibido: ' . $contenido_respuesta);
+            ticn_ia_log('Error al decodificar JSON de taxonomías: ' . json_last_error_msg());
+            ticn_ia_log('Contenido recibido: ' . $contenido_respuesta);
         }
         return false;
     }
@@ -4962,7 +4964,7 @@ function asignar_taxonomias_y_acf_automatico($post_id, $sugerencias) {
         $result = wp_set_post_terms($post_id, $term_ids, 'tecnologia', false);
         if (is_wp_error($result)) {
             if (defined('WP_DEBUG') && WP_DEBUG) {
-                error_log('Error al asignar taxonomía tecnologia: ' . $result->get_error_message());
+                ticn_ia_log('Error al asignar taxonomía tecnologia: ' . $result->get_error_message());
             }
             $resultado = false;
         }
@@ -4974,7 +4976,7 @@ function asignar_taxonomias_y_acf_automatico($post_id, $sugerencias) {
         $result = wp_set_post_terms($post_id, $term_ids, 'nivel-de-complejidad', false);
         if (is_wp_error($result)) {
             if (defined('WP_DEBUG') && WP_DEBUG) {
-                error_log('Error al asignar taxonomía nivel-de-complejidad: ' . $result->get_error_message());
+                ticn_ia_log('Error al asignar taxonomía nivel-de-complejidad: ' . $result->get_error_message());
             }
             $resultado = false;
         }
@@ -4986,7 +4988,7 @@ function asignar_taxonomias_y_acf_automatico($post_id, $sugerencias) {
         $result = wp_set_post_terms($post_id, $term_ids, 'eje-estrategico', false);
         if (is_wp_error($result)) {
             if (defined('WP_DEBUG') && WP_DEBUG) {
-                error_log('Error al asignar taxonomía eje-estrategico: ' . $result->get_error_message());
+                ticn_ia_log('Error al asignar taxonomía eje-estrategico: ' . $result->get_error_message());
             }
             $resultado = false;
         }
@@ -4998,7 +5000,7 @@ function asignar_taxonomias_y_acf_automatico($post_id, $sugerencias) {
         $result = wp_set_post_terms($post_id, $term_ids, 'tiempo-estimado-de-consumo', false);
         if (is_wp_error($result)) {
             if (defined('WP_DEBUG') && WP_DEBUG) {
-                error_log('Error al asignar taxonomía tiempo-estimado-de-consumo: ' . $result->get_error_message());
+                ticn_ia_log('Error al asignar taxonomía tiempo-estimado-de-consumo: ' . $result->get_error_message());
             }
             $resultado = false;
         }
@@ -5010,7 +5012,7 @@ function asignar_taxonomias_y_acf_automatico($post_id, $sugerencias) {
         $result = update_field('segmentacion_de_usuarios', $valores, $post_id);
         if (!$result) {
             if (defined('WP_DEBUG') && WP_DEBUG) {
-                error_log('Error al asignar campo ACF segmentacion_de_usuarios');
+                ticn_ia_log('Error al asignar campo ACF segmentacion_de_usuarios');
             }
             $resultado = false;
         }
@@ -5022,7 +5024,7 @@ function asignar_taxonomias_y_acf_automatico($post_id, $sugerencias) {
         $result = update_field('intencion_de_usuario', $valores, $post_id);
         if (!$result) {
             if (defined('WP_DEBUG') && WP_DEBUG) {
-                error_log('Error al asignar campo ACF intencion_de_usuario');
+                ticn_ia_log('Error al asignar campo ACF intencion_de_usuario');
             }
             $resultado = false;
         }
@@ -5071,7 +5073,7 @@ function puede_ejecutar_auditoria() {
     // Obtener el límite configurado desde ACF Options
     $limite = get_field('maximo_propuestas_pendientes', 'option');
 
-    error_log('limite: ' . $limite);
+    ticn_ia_log('limite: ' . $limite);
     
     // Si no está configurado o no es válido, usar 5 como default
     if (empty($limite) || !is_numeric($limite) || $limite < 1) {
@@ -5081,7 +5083,7 @@ function puede_ejecutar_auditoria() {
     // Contar propuestas pendientes
     $pendientes = contar_propuestas_pendientes();
 
-    error_log('pendientes: ' . $pendientes);
+    ticn_ia_log('pendientes: ' . $pendientes);
     
     // Retornar true solo si hay menos propuestas que el límite
     return ($pendientes < $limite);
@@ -5100,7 +5102,7 @@ function enviar_notificacion_auditoria($tipo, $datos = array()) {
     
     if (empty($admin_email)) {
         if (defined('WP_DEBUG') && WP_DEBUG) {
-            error_log('No se pudo enviar notificación de auditoría: email de administrador no configurado');
+            ticn_ia_log('No se pudo enviar notificación de auditoría: email de administrador no configurado');
         }
         return false;
     }
@@ -5244,7 +5246,7 @@ function ejecutar_auditoria_diaria_callback() {
     // Verificar si puede ejecutar la auditoría
     $puede_ejecutar = puede_ejecutar_auditoria();
 
-    error_log('Puede ejecutar auditoría: ' . $puede_ejecutar);
+    ticn_ia_log('Puede ejecutar auditoría: ' . $puede_ejecutar);
     
     if (!$puede_ejecutar) {
         // Hay demasiadas propuestas pendientes, no ejecutar
@@ -5311,45 +5313,8 @@ function ejecutar_auditoria_diaria_callback() {
 // Registrar el hook del cronjob
 add_action('ejecutar_auditoria_diaria_hook', 'ejecutar_auditoria_diaria_callback');
 
-/**
- * Calcula el timestamp del próximo 7am
- * 
- * @return int Timestamp Unix
- */
-function calcular_proximo_7am() {
-    $timezone = wp_timezone();
-    $ahora = new DateTime('now', $timezone);
-    $proximo_7am = clone $ahora;
-    $proximo_7am->setTime(7, 0, 0);
-    
-    // Si ya pasaron las 7am hoy, programar para mañana
-    if ($ahora >= $proximo_7am) {
-        $proximo_7am->modify('+1 day');
-    }
-    
-    return $proximo_7am->getTimestamp();
-}
-
-/**
- * Programar el cronjob de auditoría si no está programado
- * Se ejecuta en el hook 'wp' para verificar y programar el evento
- */
-function programar_auditoria_automatica() {
-    if (ticn_ia_cron_disabled()) return; // Interruptor TICN_DISABLE_IA_CRON (wp-config)
-    // Verificar si ya está programado
-    if (!wp_next_scheduled('ejecutar_auditoria_diaria_hook')) {
-        // No está programado, programarlo para el próximo 7am
-        $timestamp = calcular_proximo_7am();
-        wp_schedule_event($timestamp, 'daily', 'ejecutar_auditoria_diaria_hook');
-        
-        if (defined('WP_DEBUG') && WP_DEBUG) {
-            error_log('Cronjob de auditoría programado para: ' . date('Y-m-d H:i:s', $timestamp));
-        }
-    }
-}
-
-// La programación de 'ejecutar_auditoria_diaria_hook' la hace ticn_ia_cron_sync() según los ajustes
-// (frecuencia y hora configurables). programar_auditoria_automatica() queda sin enganchar.
+// [ticn-ia] calcular_proximo_7am() y programar_auditoria_automatica() eliminadas (código muerto):
+// la programación de 'ejecutar_auditoria_diaria_hook' la hace ticn_ia_cron_sync() según los ajustes.
 
 /**
  * Endpoint para configurar el cronjob de auditoría (activar/desactivar)
@@ -5493,7 +5458,7 @@ function generar_titulo_landing_ia($tecnologia, $subtecnologia, $segmentacion_de
         return new WP_Error('invalid_response', 'Respuesta inválida de la API de OpenAI al generar título.', array('status' => 500));
     }
     
-    error_log('Respuesta IA ' . json_encode($raw));
+    ticn_ia_log('Respuesta IA ' . json_encode($raw));
 
     if (isset($raw['usage']['total_tokens'])) {
         if (!registrar_consumo_tokens($raw['usage']['total_tokens'])) {
@@ -5646,6 +5611,11 @@ function custom_generar_landing_endpoint($request) {
         }
     }
     
+    // [ticn-ia] Solo nombres de plantilla del tema: sin "../" ni rutas absolutas (antes permitía sondear ficheros).
+    if (!is_string($plantilla) || validate_file($plantilla) !== 0 || !preg_match('/^[A-Za-z0-9_\-\/]+\.php$/', $plantilla)) {
+        return new WP_Error('invalid_template', 'Nombre de plantilla no válido.', array('status' => 400));
+    }
+
     // Validar que la plantilla existe
     $template_path = locate_template($plantilla);
     if (empty($template_path)) {
@@ -5702,8 +5672,8 @@ function custom_generar_landing_endpoint($request) {
     $posts_asignados_globales = array();
     
     foreach ($modulos_a_procesar as $index => $modulo) {
-        error_log('[Generar landing] Procesando módulo ' . ($index + 1) . '/' . count($modulos_a_procesar) . ': ' . (isset($modulo['name']) ? $modulo['name'] : 'sin nombre'));
-        error_log('[Generar landing] Posts asignados hasta ahora: ' . count($posts_asignados_globales) . ' - IDs: ' . implode(', ', array_slice($posts_asignados_globales, 0, 10)));
+        ticn_ia_log('[Generar landing] Procesando módulo ' . ($index + 1) . '/' . count($modulos_a_procesar) . ': ' . (isset($modulo['name']) ? $modulo['name'] : 'sin nombre'));
+        ticn_ia_log('[Generar landing] Posts asignados hasta ahora: ' . count($posts_asignados_globales) . ' - IDs: ' . implode(', ', array_slice($posts_asignados_globales, 0, 10)));
         
         $contenido_modulo = generar_contenido_modulo_ia(
             $modulo, 
@@ -5729,7 +5699,7 @@ function custom_generar_landing_endpoint($request) {
             $posts_asignados_globales = array_unique($posts_asignados_globales);
             // Remover la clave posts_asignados del contenido antes de continuar
             unset($contenido_modulo['posts_asignados']);
-            error_log('[Generar landing] Posts del módulo agregados al rastreo global: ' . count($posts_del_modulo) . ' nuevos');
+            ticn_ia_log('[Generar landing] Posts del módulo agregados al rastreo global: ' . count($posts_del_modulo) . ' nuevos');
         }
         
         if (is_wp_error($contenido_modulo)) {
@@ -5746,7 +5716,7 @@ function custom_generar_landing_endpoint($request) {
         // Validar que el módulo tenga contenido válido antes de agregarlo
         // Si tiene repeaters vacíos o campos post_object vacíos críticos, no agregar el módulo
         if (!validar_modulo_tiene_contenido($contenido_modulo, $modulo)) {
-            error_log('[Generar landing] Módulo "' . $modulo['name'] . '" eliminado por estar vacío o sin contenido válido');
+            ticn_ia_log('[Generar landing] Módulo "' . $modulo['name'] . '" eliminado por estar vacío o sin contenido válido');
             $modulos_generados[] = array(
                 'nombre' => $modulo['name'],
                 'label' => $modulo['label'],
@@ -5943,9 +5913,9 @@ function detectar_modulos_flexible_content($template_name) {
  * @return array|WP_Error Array con contenido generado o WP_Error si falla. Incluye clave 'posts_asignados' con IDs asignados
  */
 function generar_contenido_modulo_ia($modulo, $contexto, $tematica, $perfil_usuario, $objetivo_usuario, $titulo_landing, $api_key, $tecnologia = '', $subtecnologia = array(), $posts_excluidos = array(), $niveles_de_complejidad = array(), $ejes_estrategicos = array(), $tiempos_de_consumo = array(), $intenciones_de_usuario = array()) {
-    error_log('=== INICIO generar_contenido_modulo_ia ===');
-    error_log('Módulo: ' . (isset($modulo['name']) ? $modulo['name'] : 'sin nombre') . ' - Label: ' . (isset($modulo['label']) ? $modulo['label'] : 'sin label'));
-    error_log('Sub_fields count: ' . (isset($modulo['sub_fields']) && is_array($modulo['sub_fields']) ? count($modulo['sub_fields']) : 0));
+    ticn_ia_log('=== INICIO generar_contenido_modulo_ia ===');
+    ticn_ia_log('Módulo: ' . (isset($modulo['name']) ? $modulo['name'] : 'sin nombre') . ' - Label: ' . (isset($modulo['label']) ? $modulo['label'] : 'sin label'));
+    ticn_ia_log('Sub_fields count: ' . (isset($modulo['sub_fields']) && is_array($modulo['sub_fields']) ? count($modulo['sub_fields']) : 0));
     
     // Construir prompt basado en los campos del módulo
     $campos_info = array();
@@ -5964,21 +5934,21 @@ function generar_contenido_modulo_ia($modulo, $contexto, $tematica, $perfil_usua
             $label = isset($sub_field['label']) ? $sub_field['label'] : $sub_field['name'];
             $name = isset($sub_field['name']) ? $sub_field['name'] : '';
             
-            error_log('  Analizando campo: ' . $name . ' - Tipo: ' . $tipo);
+            ticn_ia_log('  Analizando campo: ' . $name . ' - Tipo: ' . $tipo);
             
             // Si es un repeater, verificar si tiene post_object dentro
             if ($tipo === 'repeater') {
-                error_log('    Campo ' . $name . ' es REPEATER');
+                ticn_ia_log('    Campo ' . $name . ' es REPEATER');
                 $repeater_sub_fields = isset($sub_field['sub_fields']) ? $sub_field['sub_fields'] : array();
-                error_log('    Repeater ' . $name . ' tiene ' . count($repeater_sub_fields) . ' sub_fields');
+                ticn_ia_log('    Repeater ' . $name . ' tiene ' . count($repeater_sub_fields) . ' sub_fields');
                 
                 foreach ($repeater_sub_fields as $repeater_sub_field) {
                     $repeater_sub_tipo = isset($repeater_sub_field['type']) ? $repeater_sub_field['type'] : '';
                     $repeater_sub_name = isset($repeater_sub_field['name']) ? $repeater_sub_field['name'] : '';
-                    error_log('      Sub_field: ' . $repeater_sub_name . ' - Tipo: ' . $repeater_sub_tipo);
+                    ticn_ia_log('      Sub_field: ' . $repeater_sub_name . ' - Tipo: ' . $repeater_sub_tipo);
                     
                     if ($repeater_sub_tipo === 'post_object') {
-                        error_log('    ✓ REPEATER ' . $name . ' tiene POST_OBJECT dentro: ' . $repeater_sub_name);
+                        ticn_ia_log('    ✓ REPEATER ' . $name . ' tiene POST_OBJECT dentro: ' . $repeater_sub_name);
                         $repeaters_con_post_object[] = $sub_field;
                         break; // Ya encontramos que tiene post_object, no necesitamos seguir
                     }
@@ -5989,7 +5959,7 @@ function generar_contenido_modulo_ia($modulo, $contexto, $tematica, $perfil_usua
             
             // Si es un campo post_object, guardarlo para procesarlo después y no incluirlo en el prompt
             if ($tipo === 'post_object') {
-                error_log('    Campo ' . $name . ' es POST_OBJECT directo');
+                ticn_ia_log('    Campo ' . $name . ' es POST_OBJECT directo');
                 $campos_post_object[] = $sub_field;
                 continue; // Saltar este campo del prompt de generación
             }
@@ -6215,7 +6185,7 @@ function generar_contenido_modulo_ia($modulo, $contexto, $tematica, $perfil_usua
             $name_titulo = isset($sub_field['name']) ? strtolower($sub_field['name']) : '';
             if (in_array($name_titulo, $nombres_titulo_posibles) && isset($contenido_generado[$sub_field['name']])) {
                 $titulo_modulo = trim($contenido_generado[$sub_field['name']]);
-                error_log('[Generación módulo IA] Título del módulo encontrado en campo ' . $sub_field['name'] . ': ' . $titulo_modulo);
+                ticn_ia_log('[Generación módulo IA] Título del módulo encontrado en campo ' . $sub_field['name'] . ': ' . $titulo_modulo);
                 break;
             }
         }
@@ -6231,7 +6201,7 @@ function generar_contenido_modulo_ia($modulo, $contexto, $tematica, $perfil_usua
                     in_array($tipo_titulo, array('text', 'textarea', 'wysiwyg')) &&
                     isset($contenido_generado[$sub_field['name']])) {
                     $titulo_modulo = trim($contenido_generado[$sub_field['name']]);
-                    error_log('[Generación módulo IA] Título del módulo encontrado en campo ' . $sub_field['name'] . ': ' . $titulo_modulo);
+                    ticn_ia_log('[Generación módulo IA] Título del módulo encontrado en campo ' . $sub_field['name'] . ': ' . $titulo_modulo);
                     break;
                 }
             }
@@ -6241,7 +6211,7 @@ function generar_contenido_modulo_ia($modulo, $contexto, $tematica, $perfil_usua
     // Si no se encontró título del módulo, usar el título del landing como fallback
     if (empty($titulo_modulo)) {
         $titulo_modulo = $titulo_landing;
-        error_log('[Generación módulo IA] No se encontró título del módulo, usando título del landing: ' . $titulo_modulo);
+        ticn_ia_log('[Generación módulo IA] No se encontró título del módulo, usando título del landing: ' . $titulo_modulo);
     }
     
     if (!empty($modulo['sub_fields']) && is_array($modulo['sub_fields'])) {
@@ -6257,7 +6227,7 @@ function generar_contenido_modulo_ia($modulo, $contexto, $tematica, $perfil_usua
                     // Buscar imagen en la web usando la descripción generada por la IA
                     // Combinar descripción con título del módulo para mejor búsqueda
                     $query_busqueda = $descripcion_imagen . ' ' . $titulo_modulo;
-                    error_log('[Generación módulo IA] Buscando imagen con query: ' . $query_busqueda);
+                    ticn_ia_log('[Generación módulo IA] Buscando imagen con query: ' . $query_busqueda);
                     $url_imagen = buscar_imagen_en_web($query_busqueda);
                     
                     if ($url_imagen) {
@@ -6269,15 +6239,15 @@ function generar_contenido_modulo_ia($modulo, $contexto, $tematica, $perfil_usua
                         if ($imagen_info && !empty($imagen_info['attachment_id'])) {
                             // Reemplazar la descripción con el attachment_id para el campo ACF
                             $contenido_generado[$name] = $imagen_info['attachment_id'];
-                            error_log('[Generación módulo IA] ✓ Imagen descargada y asignada al campo ' . $name);
+                            ticn_ia_log('[Generación módulo IA] ✓ Imagen descargada y asignada al campo ' . $name);
                         } else {
                             // Si falla la descarga, dejar vacío (ACF espera attachment_id o vacío)
-                            error_log('[Generación módulo IA] Error al descargar imagen para campo ' . $name . ' - Descripción: ' . $descripcion_imagen);
+                            ticn_ia_log('[Generación módulo IA] Error al descargar imagen para campo ' . $name . ' - Descripción: ' . $descripcion_imagen);
                             $contenido_generado[$name] = '';
                         }
                     } else {
                         // Si no se encuentra imagen, dejar vacío
-                        error_log('[Generación módulo IA] No se encontró imagen para campo ' . $name . ' - Descripción: ' . $descripcion_imagen);
+                        ticn_ia_log('[Generación módulo IA] No se encontró imagen para campo ' . $name . ' - Descripción: ' . $descripcion_imagen);
                         $contenido_generado[$name] = '';
                     }
                 }
@@ -6285,30 +6255,30 @@ function generar_contenido_modulo_ia($modulo, $contexto, $tematica, $perfil_usua
         }
     }
     
-    error_log('=== DESPUÉS DE GENERAR CONTENIDO CON IA ===');
-    error_log('Repeaters con post_object detectados: ' . count($repeaters_con_post_object));
-    error_log('Campos post_object directos detectados: ' . count($campos_post_object));
-    error_log('Contenido generado keys: ' . implode(', ', array_keys($contenido_generado)));
+    ticn_ia_log('=== DESPUÉS DE GENERAR CONTENIDO CON IA ===');
+    ticn_ia_log('Repeaters con post_object detectados: ' . count($repeaters_con_post_object));
+    ticn_ia_log('Campos post_object directos detectados: ' . count($campos_post_object));
+    ticn_ia_log('Contenido generado keys: ' . implode(', ', array_keys($contenido_generado)));
     
     // Primero inicializar repeaters con post_object si están vacíos
     if (!empty($repeaters_con_post_object) && is_array($repeaters_con_post_object)) {
-        error_log('=== INICIALIZANDO REPEATERS CON POST_OBJECT ===');
+        ticn_ia_log('=== INICIALIZANDO REPEATERS CON POST_OBJECT ===');
         foreach ($repeaters_con_post_object as $repeater_field) {
             $repeater_name = isset($repeater_field['name']) ? $repeater_field['name'] : '';
             
             if (empty($repeater_name)) {
-                error_log('  Repeater sin nombre, saltando');
+                ticn_ia_log('  Repeater sin nombre, saltando');
                 continue;
             }
             
-            error_log('  Procesando repeater: ' . $repeater_name);
+            ticn_ia_log('  Procesando repeater: ' . $repeater_name);
             $existe = isset($contenido_generado[$repeater_name]);
             $es_array = $existe && is_array($contenido_generado[$repeater_name]);
             $tiene_contenido = $es_array && !empty($contenido_generado[$repeater_name]);
             
-            error_log('    Existe: ' . ($existe ? 'Sí' : 'No'));
-            error_log('    Es array: ' . ($es_array ? 'Sí' : 'No'));
-            error_log('    Tiene contenido: ' . ($tiene_contenido ? 'Sí (' . count($contenido_generado[$repeater_name]) . ' filas)' : 'No'));
+            ticn_ia_log('    Existe: ' . ($existe ? 'Sí' : 'No'));
+            ticn_ia_log('    Es array: ' . ($es_array ? 'Sí' : 'No'));
+            ticn_ia_log('    Tiene contenido: ' . ($tiene_contenido ? 'Sí (' . count($contenido_generado[$repeater_name]) . ' filas)' : 'No'));
             
             // Si el repeater no existe o está vacío, inicializarlo con filas vacías
             if (!$existe || !$es_array || !$tiene_contenido) {
@@ -6320,35 +6290,35 @@ function generar_contenido_modulo_ia($modulo, $contexto, $tematica, $perfil_usua
                     $contenido_generado[$repeater_name][] = array();
                 }
                 
-                error_log('    ✓ INICIALIZADO repeater "' . $repeater_name . '" con ' . $num_filas . ' filas vacías');
+                ticn_ia_log('    ✓ INICIALIZADO repeater "' . $repeater_name . '" con ' . $num_filas . ' filas vacías');
             } else {
-                error_log('    Repeater "' . $repeater_name . '" ya tiene ' . count($contenido_generado[$repeater_name]) . ' filas');
+                ticn_ia_log('    Repeater "' . $repeater_name . '" ya tiene ' . count($contenido_generado[$repeater_name]) . ' filas');
             }
         }
     } else {
-        error_log('  No hay repeaters con post_object para inicializar');
+        ticn_ia_log('  No hay repeaters con post_object para inicializar');
     }
     
     // DETECTAR Y PROCESAR POSTS EXTERNOS PARA SWIPER_POSTS
-    error_log('=== DETECTANDO MÓDULO SWIPER_POSTS CON POSTS EXTERNOS ===');
+    ticn_ia_log('=== DETECTANDO MÓDULO SWIPER_POSTS CON POSTS EXTERNOS ===');
     $es_swiper_posts = isset($modulo['name']) && $modulo['name'] === 'swiper_posts';
     $tipo_post_externo = false;
     
     if ($es_swiper_posts) {
-        error_log('  Módulo swiper_posts detectado, verificando tipo_post');
+        ticn_ia_log('  Módulo swiper_posts detectado, verificando tipo_post');
         // Verificar si existe el campo tipo_post en el contenido generado
         if (isset($contenido_generado['tipo_post'])) {
             $tipo_post_externo = $contenido_generado['tipo_post'] === 'Posts Externos';
-            error_log('    tipo_post: ' . $contenido_generado['tipo_post'] . ' - Es Posts Externos: ' . ($tipo_post_externo ? 'Sí' : 'No'));
+            ticn_ia_log('    tipo_post: ' . $contenido_generado['tipo_post'] . ' - Es Posts Externos: ' . ($tipo_post_externo ? 'Sí' : 'No'));
         } else {
-            error_log('    tipo_post no encontrado en contenido generado, verificando sub_fields');
+            ticn_ia_log('    tipo_post no encontrado en contenido generado, verificando sub_fields');
             // Buscar el campo tipo_post en los sub_fields
             foreach ($modulo['sub_fields'] as $sub_field) {
                 if (isset($sub_field['name']) && $sub_field['name'] === 'tipo_post') {
                     // Usar el valor por defecto o Posts Externos por defecto para la IA
                     $tipo_post_externo = true;
                     $contenido_generado['tipo_post'] = 'Posts Externos';
-                    error_log('    Campo tipo_post encontrado, seteando a Posts Externos por defecto');
+                    ticn_ia_log('    Campo tipo_post encontrado, seteando a Posts Externos por defecto');
                     break;
                 }
             }
@@ -6360,7 +6330,7 @@ function generar_contenido_modulo_ia($modulo, $contexto, $tematica, $perfil_usua
     
     // Si es swiper_posts con Posts Externos, obtener noticias externas
     if ($es_swiper_posts && $tipo_post_externo) {
-        error_log('  === OBTENIENDO NOTICIAS EXTERNAS PARA SWIPER_POSTS ===');
+        ticn_ia_log('  === OBTENIENDO NOTICIAS EXTERNAS PARA SWIPER_POSTS ===');
         
         // Preparar arrays de términos para el filtrado IA
         // Obtener términos completos desde la BD si es necesario
@@ -6395,12 +6365,12 @@ function generar_contenido_modulo_ia($modulo, $contexto, $tematica, $perfil_usua
             'api_key' => $api_key
         );
         
-        error_log('    Params: ' . print_r($params_noticias, true));
+        ticn_ia_log('    Params: ' . print_r($params_noticias, true));
         
         // Obtener noticias externas
         $noticias_externas = obtener_noticias_externas($params_noticias);
         
-        error_log('    Noticias obtenidas: ' . count($noticias_externas));
+        ticn_ia_log('    Noticias obtenidas: ' . count($noticias_externas));
         
         if (!empty($noticias_externas)) {
             // Construir el repeater posts_externos
@@ -6417,15 +6387,15 @@ function generar_contenido_modulo_ia($modulo, $contexto, $tematica, $perfil_usua
                     
                     if ($imagen_info && !empty($imagen_info['attachment_id'])) {
                         $imagen_id = $imagen_info['attachment_id'];
-                        error_log('      ✓ Imagen del RSS descargada: ' . $noticia['titulo']);
+                        ticn_ia_log('      ✓ Imagen del RSS descargada: ' . $noticia['titulo']);
                     } else {
-                        error_log('      ✗ Error al descargar imagen del RSS: ' . $noticia['titulo']);
+                        ticn_ia_log('      ✗ Error al descargar imagen del RSS: ' . $noticia['titulo']);
                     }
                 }
                 
                 // OPCIÓN 2: Si no hay imagen o falló la descarga, buscar una imagen relacionada
                 if (empty($imagen_id)) {
-                    error_log('      🔍 Buscando imagen para noticia sin imagen: ' . substr($noticia['titulo'], 0, 60));
+                    ticn_ia_log('      🔍 Buscando imagen para noticia sin imagen: ' . substr($noticia['titulo'], 0, 60));
                     
                     // Construir query de búsqueda combinando título y descripción
                     $search_query = $noticia['titulo'];
@@ -6442,18 +6412,18 @@ function generar_contenido_modulo_ia($modulo, $contexto, $tematica, $perfil_usua
                         
                         if ($imagen_info && !empty($imagen_info['attachment_id'])) {
                             $imagen_id = $imagen_info['attachment_id'];
-                            error_log('      ✓ Imagen buscada y descargada: ' . $noticia['titulo']);
+                            ticn_ia_log('      ✓ Imagen buscada y descargada: ' . $noticia['titulo']);
                         } else {
-                            error_log('      ✗ Error al descargar imagen buscada: ' . $noticia['titulo']);
+                            ticn_ia_log('      ✗ Error al descargar imagen buscada: ' . $noticia['titulo']);
                         }
                     } else {
-                        error_log('      ✗ No se encontró imagen para buscar: ' . $noticia['titulo']);
+                        ticn_ia_log('      ✗ No se encontró imagen para buscar: ' . $noticia['titulo']);
                     }
                 }
                 
                 // Si aún no hay imagen, log final
                 if (empty($imagen_id)) {
-                    error_log('      ⚠️ Noticia sin imagen final: ' . $noticia['titulo']);
+                    ticn_ia_log('      ⚠️ Noticia sin imagen final: ' . $noticia['titulo']);
                 }
                 
                 // Estructura del repeater item (imagen, titulo, fuente)
@@ -6472,7 +6442,7 @@ function generar_contenido_modulo_ia($modulo, $contexto, $tematica, $perfil_usua
             
             // Asignar el repeater posts_externos al contenido generado
             $contenido_generado['posts_externos'] = $posts_externos_data;
-            error_log('    ✓ Repeater posts_externos creado con ' . count($posts_externos_data) . ' items');
+            ticn_ia_log('    ✓ Repeater posts_externos creado con ' . count($posts_externos_data) . ' items');
             
             // Asegurarse de NO procesar el repeater 'posts' (posts internos)
             // Limpiar campos post_object relacionados para evitar procesamiento
@@ -6486,25 +6456,25 @@ function generar_contenido_modulo_ia($modulo, $contexto, $tematica, $perfil_usua
 
             $contenido_generado['tipo_post'] = 'Posts Externos';
             
-            error_log('    Campos post_object filtrados (excluidos posts internos): ' . count($campos_post_object));
+            ticn_ia_log('    Campos post_object filtrados (excluidos posts internos): ' . count($campos_post_object));
         } else {
-            error_log('    ✗ No se obtuvieron noticias externas, módulo puede quedar vacío');
+            ticn_ia_log('    ✗ No se obtuvieron noticias externas, módulo puede quedar vacío');
         }
     }
     
     // Procesar campos post_object: filtrar por categorías y seleccionar posts más adecuados
-    error_log('=== PROCESANDO POST_OBJECT DIRECTOS ===');
+    ticn_ia_log('=== PROCESANDO POST_OBJECT DIRECTOS ===');
     if (!empty($campos_post_object) && is_array($campos_post_object)) {
-        error_log('  Total post_object directos: ' . count($campos_post_object));
+        ticn_ia_log('  Total post_object directos: ' . count($campos_post_object));
         foreach ($campos_post_object as $sub_field) {
             $name = isset($sub_field['name']) ? $sub_field['name'] : '';
             
             if (empty($name)) {
-                error_log('    Post_object sin nombre, saltando');
+                ticn_ia_log('    Post_object sin nombre, saltando');
                 continue;
             }
             
-            error_log('  Procesando post_object directo: ' . $name);
+            ticn_ia_log('  Procesando post_object directo: ' . $name);
             
             // Obtener configuración del campo antes de procesar
             $multiple = isset($sub_field['multiple']) && $sub_field['multiple'] == 1;
@@ -6523,7 +6493,7 @@ function generar_contenido_modulo_ia($modulo, $contexto, $tematica, $perfil_usua
                 $posts_excluidos
             );
             
-            error_log('    Posts seleccionados para ' . $name . ': ' . print_r($posts_seleccionados, true));
+            ticn_ia_log('    Posts seleccionados para ' . $name . ': ' . print_r($posts_seleccionados, true));
             
             // Agregar los IDs de posts seleccionados al contenido generado
             if (!empty($posts_seleccionados)) {
@@ -6543,20 +6513,20 @@ function generar_contenido_modulo_ia($modulo, $contexto, $tematica, $perfil_usua
                 } else {
                     $contenido_generado[$name] = is_array($posts_seleccionados) ? $posts_seleccionados[0] : $posts_seleccionados;
                 }
-                error_log('    ✓ Post_object ' . $name . ' actualizado con valor: ' . print_r($contenido_generado[$name], true));
+                ticn_ia_log('    ✓ Post_object ' . $name . ' actualizado con valor: ' . print_r($contenido_generado[$name], true));
             } else {
                 // Si no se encontraron posts, dejar vacío
                 $contenido_generado[$name] = $multiple ? array() : '';
-                error_log('    ✗ No se encontraron posts para ' . $name);
+                ticn_ia_log('    ✗ No se encontraron posts para ' . $name);
             }
         }
     } else {
-        error_log('  No hay post_object directos para procesar');
+        ticn_ia_log('  No hay post_object directos para procesar');
     }
     
     // Procesar repeaters con post_object dentro de forma recursiva
-    error_log('=== PROCESANDO REPEATERS CON POST_OBJECT (RECURSIVO) ===');
-    error_log('Contenido antes de procesar repeaters: ' . print_r(array_keys($contenido_generado), true));
+    ticn_ia_log('=== PROCESANDO REPEATERS CON POST_OBJECT (RECURSIVO) ===');
+    ticn_ia_log('Contenido antes de procesar repeaters: ' . print_r(array_keys($contenido_generado), true));
     
     $resultado_repeaters = procesar_repeaters_con_post_object(
         $contenido_generado,
@@ -6622,20 +6592,20 @@ function generar_contenido_modulo_ia($modulo, $contexto, $tematica, $perfil_usua
         }
     }
     
-    error_log('=== FIN generar_contenido_modulo_ia ===');
-    error_log('Posts asignados en este módulo: ' . count($posts_asignados_modulo) . ' - IDs: ' . implode(', ', array_slice($posts_asignados_modulo, 0, 10)));
+    ticn_ia_log('=== FIN generar_contenido_modulo_ia ===');
+    ticn_ia_log('Posts asignados en este módulo: ' . count($posts_asignados_modulo) . ' - IDs: ' . implode(', ', array_slice($posts_asignados_modulo, 0, 10)));
     
     // Agregar posts asignados al resultado para rastreo global
     $contenido_generado['posts_asignados'] = $posts_asignados_modulo;
-    error_log('Contenido final keys: ' . implode(', ', array_keys($contenido_generado)));
+    ticn_ia_log('Contenido final keys: ' . implode(', ', array_keys($contenido_generado)));
     foreach ($contenido_generado as $key => $value) {
         if (is_array($value)) {
-            error_log('  ' . $key . ': array con ' . count($value) . ' elementos');
+            ticn_ia_log('  ' . $key . ': array con ' . count($value) . ' elementos');
             if (count($value) > 0 && is_array($value[0])) {
-                error_log('    Primera fila keys: ' . implode(', ', array_keys($value[0])));
+                ticn_ia_log('    Primera fila keys: ' . implode(', ', array_keys($value[0])));
             }
         } else {
-            error_log('  ' . $key . ': ' . (is_numeric($value) ? 'ID ' . $value : (empty($value) ? 'vacío' : 'texto')));
+            ticn_ia_log('  ' . $key . ': ' . (is_numeric($value) ? 'ID ' . $value : (empty($value) ? 'vacío' : 'texto')));
         }
     }
     
@@ -6663,7 +6633,7 @@ function procesar_campo_post_object($sub_field, $tecnologia, $subtecnologia, $te
     $multiple = isset($sub_field['multiple']) && $sub_field['multiple'] == 1;
     $field_name = isset($sub_field['name']) ? $sub_field['name'] : 'desconocido';
     
-    error_log('[Procesar post_object] Campo: ' . $field_name . ' - Post types configurados: ' . print_r($post_types_campo, true));
+    ticn_ia_log('[Procesar post_object] Campo: ' . $field_name . ' - Post types configurados: ' . print_r($post_types_campo, true));
     
     // Validar y preparar post_types del campo ACF
     if (empty($post_types_campo)) {
@@ -6673,7 +6643,7 @@ function procesar_campo_post_object($sub_field, $tecnologia, $subtecnologia, $te
         } else {
             $post_types_campo = array('post', 'page');
         }
-        error_log('[Procesar post_object] Campo ' . $field_name . ' no tiene post_type configurado, usando todos los disponibles');
+        ticn_ia_log('[Procesar post_object] Campo ' . $field_name . ' no tiene post_type configurado, usando todos los disponibles');
     }
     
     // Convertir a array si es string
@@ -6687,16 +6657,16 @@ function procesar_campo_post_object($sub_field, $tecnologia, $subtecnologia, $te
         if (post_type_exists($post_type)) {
             $post_types_validos[] = $post_type;
         } else {
-            error_log('[Procesar post_object] Post type "' . $post_type . '" no existe para el campo ' . $field_name);
+            ticn_ia_log('[Procesar post_object] Post type "' . $post_type . '" no existe para el campo ' . $field_name);
         }
     }
     
     if (empty($post_types_validos)) {
-        error_log('[Procesar post_object] No se encontraron post_types válidos para el campo ' . $field_name);
+        ticn_ia_log('[Procesar post_object] No se encontraron post_types válidos para el campo ' . $field_name);
         return array();
     }
     
-    error_log('[Procesar post_object] Campo ' . $field_name . ' - Post types válidos: ' . print_r($post_types_validos, true));
+    ticn_ia_log('[Procesar post_object] Campo ' . $field_name . ' - Post types válidos: ' . print_r($post_types_validos, true));
     
     // Mapear taxonomías según cada post_type
     $post_type_taxonomy_map = array(
@@ -6714,10 +6684,10 @@ function procesar_campo_post_object($sub_field, $tecnologia, $subtecnologia, $te
     );
     
     // Construir WP_Query con filtros
-    error_log('[Procesar post_object] Construyendo WP_Query para campo ' . $field_name);
-    error_log('[Procesar post_object] Tecnología: ' . ($tecnologia ? $tecnologia : 'ninguna'));
-    error_log('[Procesar post_object] Subtecnologías: ' . print_r($subtecnologia, true));
-    error_log('[Procesar post_object] Temática: ' . print_r($tematica, true));
+    ticn_ia_log('[Procesar post_object] Construyendo WP_Query para campo ' . $field_name);
+    ticn_ia_log('[Procesar post_object] Tecnología: ' . ($tecnologia ? $tecnologia : 'ninguna'));
+    ticn_ia_log('[Procesar post_object] Subtecnologías: ' . print_r($subtecnologia, true));
+    ticn_ia_log('[Procesar post_object] Temática: ' . print_r($tematica, true));
     
     $tax_query = array('relation' => 'AND');
     
@@ -6739,7 +6709,7 @@ function procesar_campo_post_object($sub_field, $tecnologia, $subtecnologia, $te
             'terms' => $terms_value,
             'operator' => 'IN'
         );
-        error_log('[Procesar post_object] Filtro tecnología agregado: ' . $terms_value . ' (tipo: ' . $field_tipo . ')');
+        ticn_ia_log('[Procesar post_object] Filtro tecnología agregado: ' . $terms_value . ' (tipo: ' . $field_tipo . ')');
     }
     
     // Filtrar por subtecnologías si existen
@@ -6766,7 +6736,7 @@ function procesar_campo_post_object($sub_field, $tecnologia, $subtecnologia, $te
             'terms' => $subtecnologia_terms,
             'operator' => 'IN'
         );
-        error_log('[Procesar post_object] Filtro subtecnologías agregado: ' . print_r($subtecnologia_terms, true) . ' (tipo: ' . $field_tipo . ')');
+        ticn_ia_log('[Procesar post_object] Filtro subtecnologías agregado: ' . print_r($subtecnologia_terms, true) . ' (tipo: ' . $field_tipo . ')');
     }
     
     // Filtrar por temática si existe (verificar si el post_type tiene esta taxonomía)
@@ -6795,9 +6765,9 @@ function procesar_campo_post_object($sub_field, $tecnologia, $subtecnologia, $te
                 'terms' => $tematica_terms,
                 'operator' => 'IN'
             );
-            error_log('[Procesar post_object] Filtro temática agregado: ' . print_r($tematica_terms, true) . ' (tipo: ' . $field_tipo . ')');
+            ticn_ia_log('[Procesar post_object] Filtro temática agregado: ' . print_r($tematica_terms, true) . ' (tipo: ' . $field_tipo . ')');
         } else {
-            error_log('[Procesar post_object] Taxonomía "tematica" no existe');
+            ticn_ia_log('[Procesar post_object] Taxonomía "tematica" no existe');
         }
     }
     
@@ -6805,18 +6775,18 @@ function procesar_campo_post_object($sub_field, $tecnologia, $subtecnologia, $te
     $tiene_filtros_taxonomia = count($tax_query) > 1; // Más que solo 'relation'
     
     if (!$tiene_filtros_taxonomia) {
-        error_log('[Procesar post_object] ✗ No hay filtros de taxonomía disponibles para campo ' . $field_name);
-        error_log('[Procesar post_object] Retornando array vacío - El módulo será eliminado');
+        ticn_ia_log('[Procesar post_object] ✗ No hay filtros de taxonomía disponibles para campo ' . $field_name);
+        ticn_ia_log('[Procesar post_object] Retornando array vacío - El módulo será eliminado');
         return array();
     }
     
     // Excluir posts ya asignados en otros módulos
     if (!empty($posts_excluidos)) {
-        error_log('[Procesar post_object] Excluyendo ' . count($posts_excluidos) . ' posts ya asignados: ' . implode(', ', array_slice($posts_excluidos, 0, 10)));
+        ticn_ia_log('[Procesar post_object] Excluyendo ' . count($posts_excluidos) . ' posts ya asignados: ' . implode(', ', array_slice($posts_excluidos, 0, 10)));
     }
     
     // INTENTO 1: Buscar con relación AND (todos los filtros deben cumplirse)
-    error_log('[Procesar post_object] === INTENTO 1: Búsqueda con filtros AND ===');
+    ticn_ia_log('[Procesar post_object] === INTENTO 1: Búsqueda con filtros AND ===');
     
     // Agregar aleatoriedad al ordenamiento inicial para variar resultados entre landings
     // Usar 'rand' con seed basado en título del landing para mantener consistencia dentro del mismo landing
@@ -6836,14 +6806,14 @@ function procesar_campo_post_object($sub_field, $tecnologia, $subtecnologia, $te
         $query_args_and['post__not_in'] = $posts_excluidos;
     }
     
-    error_log('[Procesar post_object] Query args AND: ' . print_r($query_args_and, true));
+    ticn_ia_log('[Procesar post_object] Query args AND: ' . print_r($query_args_and, true));
     $query = new WP_Query($query_args_and);
-    error_log('[Procesar post_object] Query AND ejecutada - Posts encontrados: ' . $query->found_posts);
+    ticn_ia_log('[Procesar post_object] Query AND ejecutada - Posts encontrados: ' . $query->found_posts);
     
     // INTENTO 2: Si no hay resultados con AND, intentar con OR
     if (!$query->have_posts()) {
-        error_log('[Procesar post_object] ✗ No se encontraron posts con filtros AND');
-        error_log('[Procesar post_object] === INTENTO 2: Búsqueda con filtros OR ===');
+        ticn_ia_log('[Procesar post_object] ✗ No se encontraron posts con filtros AND');
+        ticn_ia_log('[Procesar post_object] === INTENTO 2: Búsqueda con filtros OR ===');
         
         // Cambiar relación a OR
         $tax_query_or = $tax_query;
@@ -6866,21 +6836,21 @@ function procesar_campo_post_object($sub_field, $tecnologia, $subtecnologia, $te
             $query_args_or['post__not_in'] = $posts_excluidos;
         }
         
-        error_log('[Procesar post_object] Query args OR: ' . print_r($query_args_or, true));
+        ticn_ia_log('[Procesar post_object] Query args OR: ' . print_r($query_args_or, true));
         $query = new WP_Query($query_args_or);
-        error_log('[Procesar post_object] Query OR ejecutada - Posts encontrados: ' . $query->found_posts);
+        ticn_ia_log('[Procesar post_object] Query OR ejecutada - Posts encontrados: ' . $query->found_posts);
         
         // INTENTO 3: Si aún no hay resultados, buscar por campos ACF
         if (!$query->have_posts()) {
-            error_log('[Procesar post_object] ✗ No se encontraron posts con filtros OR');
-            error_log('[Procesar post_object] === INTENTO 3: Búsqueda por campos ACF ===');
+            ticn_ia_log('[Procesar post_object] ✗ No se encontraron posts con filtros OR');
+            ticn_ia_log('[Procesar post_object] === INTENTO 3: Búsqueda por campos ACF ===');
             
             // Verificar si hay valores en perfil_usuario para buscar por segmentacion_de_usuarios
             if (!empty($perfil_usuario) && is_array($perfil_usuario)) {
-                error_log('[Procesar post_object] Buscando por segmentacion_de_usuarios: ' . print_r($perfil_usuario, true));
+                ticn_ia_log('[Procesar post_object] Buscando por segmentacion_de_usuarios: ' . print_r($perfil_usuario, true));
                 
                 // INTENTO 3A: Buscar con AND (el post debe tener TODOS los valores)
-                error_log('[Procesar post_object] === INTENTO 3A: ACF con relación AND ===');
+                ticn_ia_log('[Procesar post_object] === INTENTO 3A: ACF con relación AND ===');
                 $meta_query_and = array(
                     'relation' => 'AND'
                 );
@@ -6911,14 +6881,14 @@ function procesar_campo_post_object($sub_field, $tecnologia, $subtecnologia, $te
                     $query_args_acf_and['post__not_in'] = $posts_excluidos;
                 }
                 
-                error_log('[Procesar post_object] Query args ACF AND: ' . print_r($query_args_acf_and, true));
+                ticn_ia_log('[Procesar post_object] Query args ACF AND: ' . print_r($query_args_acf_and, true));
                 $query = new WP_Query($query_args_acf_and);
-                error_log('[Procesar post_object] Query ACF AND ejecutada - Posts encontrados: ' . $query->found_posts);
+                ticn_ia_log('[Procesar post_object] Query ACF AND ejecutada - Posts encontrados: ' . $query->found_posts);
                 
                 // INTENTO 3B: Si no hay resultados con AND, intentar con OR
                 if (!$query->have_posts()) {
-                    error_log('[Procesar post_object] ✗ No se encontraron posts con ACF AND');
-                    error_log('[Procesar post_object] === INTENTO 3B: ACF con relación OR ===');
+                    ticn_ia_log('[Procesar post_object] ✗ No se encontraron posts con ACF AND');
+                    ticn_ia_log('[Procesar post_object] === INTENTO 3B: ACF con relación OR ===');
                     
                     $meta_query_or = array(
                         'relation' => 'OR'
@@ -6956,42 +6926,42 @@ function procesar_campo_post_object($sub_field, $tecnologia, $subtecnologia, $te
                         $query_args_acf_or['post__not_in'] = $posts_excluidos;
                     }
                     
-                    error_log('[Procesar post_object] Query args ACF OR: ' . print_r($query_args_acf_or, true));
+                    ticn_ia_log('[Procesar post_object] Query args ACF OR: ' . print_r($query_args_acf_or, true));
                     $query = new WP_Query($query_args_acf_or);
-                    error_log('[Procesar post_object] Query ACF OR ejecutada - Posts encontrados: ' . $query->found_posts);
+                    ticn_ia_log('[Procesar post_object] Query ACF OR ejecutada - Posts encontrados: ' . $query->found_posts);
                     
                     if (!$query->have_posts()) {
-                        error_log('[Procesar post_object] ✗✗✗ No se encontraron posts ni con taxonomías ni con ACF para campo ' . $field_name);
-                        error_log('[Procesar post_object] Retornando array vacío - El módulo será eliminado');
+                        ticn_ia_log('[Procesar post_object] ✗✗✗ No se encontraron posts ni con taxonomías ni con ACF para campo ' . $field_name);
+                        ticn_ia_log('[Procesar post_object] Retornando array vacío - El módulo será eliminado');
                         return array();
                     } else {
-                        error_log('[Procesar post_object] ✓ Encontrados ' . count($query->posts) . ' posts con filtros ACF OR');
+                        ticn_ia_log('[Procesar post_object] ✓ Encontrados ' . count($query->posts) . ' posts con filtros ACF OR');
                     }
                 } else {
-                    error_log('[Procesar post_object] ✓ Encontrados ' . count($query->posts) . ' posts con filtros ACF AND');
+                    ticn_ia_log('[Procesar post_object] ✓ Encontrados ' . count($query->posts) . ' posts con filtros ACF AND');
                 }
             } else {
-                error_log('[Procesar post_object] ✗✗ No hay valores en perfil_usuario para buscar por ACF');
-                error_log('[Procesar post_object] Retornando array vacío - El módulo será eliminado');
+                ticn_ia_log('[Procesar post_object] ✗✗ No hay valores en perfil_usuario para buscar por ACF');
+                ticn_ia_log('[Procesar post_object] Retornando array vacío - El módulo será eliminado');
                 return array();
             }
         } else {
-            error_log('[Procesar post_object] ✓ Encontrados ' . count($query->posts) . ' posts con filtros OR');
+            ticn_ia_log('[Procesar post_object] ✓ Encontrados ' . count($query->posts) . ' posts con filtros OR');
         }
     } else {
-        error_log('[Procesar post_object] ✓ Encontrados ' . count($query->posts) . ' posts con filtros AND');
+        ticn_ia_log('[Procesar post_object] ✓ Encontrados ' . count($query->posts) . ' posts con filtros AND');
     }
     
-    error_log('[Procesar post_object] Analizando ' . count($query->posts) . ' posts para campo ' . $field_name);
+    ticn_ia_log('[Procesar post_object] Analizando ' . count($query->posts) . ' posts para campo ' . $field_name);
     
     // Analizar adecuación de cada post
-    error_log('[Procesar post_object] Iniciando análisis de adecuación para ' . count($query->posts) . ' posts');
+    ticn_ia_log('[Procesar post_object] Iniciando análisis de adecuación para ' . count($query->posts) . ' posts');
     $posts_con_scores = array();
     $post_index = 0;
     
     foreach ($query->posts as $post) {
         $post_index++;
-        error_log('[Procesar post_object] Analizando post ' . $post_index . '/' . count($query->posts) . ': ID=' . $post->ID . ' - Título: ' . $post->post_title);
+        ticn_ia_log('[Procesar post_object] Analizando post ' . $post_index . '/' . count($query->posts) . ': ID=' . $post->ID . ' - Título: ' . $post->post_title);
         
         $analisis = analizar_adecuacion_post_ia(
             $post->ID,
@@ -7007,7 +6977,7 @@ function procesar_campo_post_object($sub_field, $tecnologia, $subtecnologia, $te
         
         if (!is_wp_error($analisis) && isset($analisis['score'])) {
             $score = intval($analisis['score']);
-            error_log('[Procesar post_object] Post ID ' . $post->ID . ' - Score: ' . $score);
+            ticn_ia_log('[Procesar post_object] Post ID ' . $post->ID . ' - Score: ' . $score);
             $posts_con_scores[] = array(
                 'post_id' => $post->ID,
                 'score' => $score,
@@ -7016,7 +6986,7 @@ function procesar_campo_post_object($sub_field, $tecnologia, $subtecnologia, $te
         } else {
             // Si falla el análisis, asignar score mínimo para no perder el post
             $error_msg = is_wp_error($analisis) ? $analisis->get_error_message() : 'Error desconocido';
-            error_log('[Procesar post_object] ✗ Error analizando post ID ' . $post->ID . ': ' . $error_msg);
+            ticn_ia_log('[Procesar post_object] ✗ Error analizando post ID ' . $post->ID . ': ' . $error_msg);
             $posts_con_scores[] = array(
                 'post_id' => $post->ID,
                 'score' => 0,
@@ -7025,7 +6995,7 @@ function procesar_campo_post_object($sub_field, $tecnologia, $subtecnologia, $te
         }
     }
     
-    error_log('[Procesar post_object] Análisis completado. Posts con scores: ' . count($posts_con_scores));
+    ticn_ia_log('[Procesar post_object] Análisis completado. Posts con scores: ' . count($posts_con_scores));
     
     // Ordenar por score (mayor a menor) primero
     usort($posts_con_scores, function($a, $b) {
@@ -7068,10 +7038,10 @@ function procesar_campo_post_object($sub_field, $tecnologia, $subtecnologia, $te
         $posts_agrupados_por_rango['bajo']
     );
     
-    error_log('[Procesar post_object] Posts ordenados por score y mezclados aleatoriamente dentro de rangos');
-    error_log('[Procesar post_object] Top 3 scores después de mezclar:');
+    ticn_ia_log('[Procesar post_object] Posts ordenados por score y mezclados aleatoriamente dentro de rangos');
+    ticn_ia_log('[Procesar post_object] Top 3 scores después de mezclar:');
     for ($i = 0; $i < min(3, count($posts_con_scores)); $i++) {
-        error_log('[Procesar post_object]   ' . ($i + 1) . '. Post ID ' . $posts_con_scores[$i]['post_id'] . ' - Score: ' . $posts_con_scores[$i]['score']);
+        ticn_ia_log('[Procesar post_object]   ' . ($i + 1) . '. Post ID ' . $posts_con_scores[$i]['post_id'] . ' - Score: ' . $posts_con_scores[$i]['score']);
     }
     
     // Seleccionar posts según configuración
@@ -7083,7 +7053,7 @@ function procesar_campo_post_object($sub_field, $tecnologia, $subtecnologia, $te
         
         if ($num_post_types > 2) {
             // Si hay más de 2 post_types, seleccionar máximo 2 posts por post_type
-            error_log('[Procesar post_object] Campo múltiple con ' . $num_post_types . ' post_types - Seleccionando máximo 2 posts por post_type');
+            ticn_ia_log('[Procesar post_object] Campo múltiple con ' . $num_post_types . ' post_types - Seleccionando máximo 2 posts por post_type');
             
             // Agrupar posts por post_type
             $posts_por_tipo = array();
@@ -7108,36 +7078,36 @@ function procesar_campo_post_object($sub_field, $tecnologia, $subtecnologia, $te
             // Combinar posts seleccionados de todos los tipos
             foreach ($posts_por_tipo as $post_type => $posts_del_tipo) {
                 $posts_seleccionados = array_merge($posts_seleccionados, $posts_del_tipo);
-                error_log('[Procesar post_object]   Post type ' . $post_type . ': ' . count($posts_del_tipo) . ' posts seleccionados');
+                ticn_ia_log('[Procesar post_object]   Post type ' . $post_type . ': ' . count($posts_del_tipo) . ' posts seleccionados');
             }
             
-            error_log('[Procesar post_object] Total posts seleccionados: ' . count($posts_seleccionados) . ' (máximo 2 por cada uno de ' . $num_post_types . ' post_types)');
+            ticn_ia_log('[Procesar post_object] Total posts seleccionados: ' . count($posts_seleccionados) . ' (máximo 2 por cada uno de ' . $num_post_types . ' post_types)');
         } else {
             // Si hay 2 o menos post_types, seleccionar top 10 posts normalmente
             $limite = min(10, count($posts_con_scores));
-            error_log('[Procesar post_object] Campo múltiple con ' . $num_post_types . ' post_types - Seleccionando top ' . $limite . ' (máximo 10)');
+            ticn_ia_log('[Procesar post_object] Campo múltiple con ' . $num_post_types . ' post_types - Seleccionando top ' . $limite . ' (máximo 10)');
             for ($i = 0; $i < $limite; $i++) {
                 if ($posts_con_scores[$i]['score'] > 0) { // Solo incluir si tiene score positivo
                     $posts_seleccionados[] = $posts_con_scores[$i]['post_id'];
-                    error_log('[Procesar post_object]   ✓ Post ID ' . $posts_con_scores[$i]['post_id'] . ' seleccionado (score: ' . $posts_con_scores[$i]['score'] . ')');
+                    ticn_ia_log('[Procesar post_object]   ✓ Post ID ' . $posts_con_scores[$i]['post_id'] . ' seleccionado (score: ' . $posts_con_scores[$i]['score'] . ')');
                 } else {
-                    error_log('[Procesar post_object]   ✗ Post ID ' . $posts_con_scores[$i]['post_id'] . ' descartado (score: 0)');
+                    ticn_ia_log('[Procesar post_object]   ✗ Post ID ' . $posts_con_scores[$i]['post_id'] . ' descartado (score: 0)');
                 }
             }
         }
     } else {
         // Seleccionar solo el mejor post
-        error_log('[Procesar post_object] Campo único - Seleccionando mejor post');
+        ticn_ia_log('[Procesar post_object] Campo único - Seleccionando mejor post');
         if (!empty($posts_con_scores) && $posts_con_scores[0]['score'] > 0) {
             $posts_seleccionados[] = $posts_con_scores[0]['post_id'];
-            error_log('[Procesar post_object]   ✓ Post ID ' . $posts_con_scores[0]['post_id'] . ' seleccionado (score: ' . $posts_con_scores[0]['score'] . ')');
+            ticn_ia_log('[Procesar post_object]   ✓ Post ID ' . $posts_con_scores[0]['post_id'] . ' seleccionado (score: ' . $posts_con_scores[0]['score'] . ')');
         } else {
-            error_log('[Procesar post_object]   ✗ No hay posts con score > 0');
+            ticn_ia_log('[Procesar post_object]   ✗ No hay posts con score > 0');
         }
     }
     
-    error_log('[Procesar post_object] Total posts seleccionados para campo ' . $field_name . ': ' . count($posts_seleccionados));
-    error_log('[Procesar post_object] IDs seleccionados: ' . print_r($posts_seleccionados, true));
+    ticn_ia_log('[Procesar post_object] Total posts seleccionados para campo ' . $field_name . ': ' . count($posts_seleccionados));
+    ticn_ia_log('[Procesar post_object] IDs seleccionados: ' . print_r($posts_seleccionados, true));
     
     return $posts_seleccionados;
 }
@@ -7162,7 +7132,7 @@ function obtener_posts_filtrados_para_repeater($post_object_field, $tecnologia, 
     $post_types_campo = isset($post_object_field['post_type']) ? $post_object_field['post_type'] : array();
     $field_name = isset($post_object_field['name']) ? $post_object_field['name'] : 'desconocido';
     
-    error_log('[Obtener posts para repeater] Campo: ' . $field_name);
+    ticn_ia_log('[Obtener posts para repeater] Campo: ' . $field_name);
     
     // Validar y preparar post_types del campo ACF
     if (empty($post_types_campo)) {
@@ -7187,7 +7157,7 @@ function obtener_posts_filtrados_para_repeater($post_object_field, $tecnologia, 
     }
     
     if (empty($post_types_validos)) {
-        error_log('[Obtener posts para repeater] No se encontraron post_types válidos');
+        ticn_ia_log('[Obtener posts para repeater] No se encontraron post_types válidos');
         return array();
     }
     
@@ -7269,17 +7239,17 @@ function obtener_posts_filtrados_para_repeater($post_object_field, $tecnologia, 
     $tiene_filtros_taxonomia = count($tax_query) > 1;
     
     if (!$tiene_filtros_taxonomia) {
-        error_log('[Obtener posts para repeater] ✗ No hay filtros de taxonomía disponibles');
+        ticn_ia_log('[Obtener posts para repeater] ✗ No hay filtros de taxonomía disponibles');
         return array();
     }
     
     // Excluir posts ya asignados en otros módulos
     if (!empty($posts_excluidos)) {
-        error_log('[Obtener posts para repeater] Excluyendo ' . count($posts_excluidos) . ' posts ya asignados');
+        ticn_ia_log('[Obtener posts para repeater] Excluyendo ' . count($posts_excluidos) . ' posts ya asignados');
     }
     
     // INTENTO 1: Buscar con relación AND
-    error_log('[Obtener posts para repeater] === INTENTO 1: Búsqueda con filtros AND ===');
+    ticn_ia_log('[Obtener posts para repeater] === INTENTO 1: Búsqueda con filtros AND ===');
     
     // Agregar aleatoriedad al ordenamiento inicial
     $field_name_repeater = isset($post_object_field['name']) ? $post_object_field['name'] : 'repeater';
@@ -7300,11 +7270,11 @@ function obtener_posts_filtrados_para_repeater($post_object_field, $tecnologia, 
     }
     
     $query = new WP_Query($query_args_and);
-    error_log('[Obtener posts para repeater] Query AND - Posts encontrados: ' . $query->found_posts);
+    ticn_ia_log('[Obtener posts para repeater] Query AND - Posts encontrados: ' . $query->found_posts);
     
     // INTENTO 2: Si no hay resultados con AND, intentar con OR
     if (!$query->have_posts()) {
-        error_log('[Obtener posts para repeater] === INTENTO 2: Búsqueda con filtros OR ===');
+        ticn_ia_log('[Obtener posts para repeater] === INTENTO 2: Búsqueda con filtros OR ===');
         
         $tax_query_or = $tax_query;
         $tax_query_or['relation'] = 'OR';
@@ -7327,15 +7297,15 @@ function obtener_posts_filtrados_para_repeater($post_object_field, $tecnologia, 
         }
         
         $query = new WP_Query($query_args_or);
-        error_log('[Obtener posts para repeater] Query OR - Posts encontrados: ' . $query->found_posts);
+        ticn_ia_log('[Obtener posts para repeater] Query OR - Posts encontrados: ' . $query->found_posts);
         
         // INTENTO 3: Si aún no hay resultados, buscar por campos ACF
         if (!$query->have_posts()) {
-            error_log('[Obtener posts para repeater] === INTENTO 3: Búsqueda por campos ACF ===');
+            ticn_ia_log('[Obtener posts para repeater] === INTENTO 3: Búsqueda por campos ACF ===');
             
             if (!empty($perfil_usuario) && is_array($perfil_usuario)) {
                 // INTENTO 3A: Buscar con AND (el post debe tener TODOS los valores)
-                error_log('[Obtener posts para repeater] === INTENTO 3A: ACF con relación AND ===');
+                ticn_ia_log('[Obtener posts para repeater] === INTENTO 3A: ACF con relación AND ===');
                 $meta_query_and = array('relation' => 'AND');
                 
                 foreach ($perfil_usuario as $perfil) {
@@ -7364,12 +7334,12 @@ function obtener_posts_filtrados_para_repeater($post_object_field, $tecnologia, 
                 }
                 
                 $query = new WP_Query($query_args_acf_and);
-                error_log('[Obtener posts para repeater] Query ACF AND - Posts encontrados: ' . $query->found_posts);
+                ticn_ia_log('[Obtener posts para repeater] Query ACF AND - Posts encontrados: ' . $query->found_posts);
                 
                 // INTENTO 3B: Si no hay resultados con AND, intentar con OR
                 if (!$query->have_posts()) {
-                    error_log('[Obtener posts para repeater] ✗ No se encontraron posts con ACF AND');
-                    error_log('[Obtener posts para repeater] === INTENTO 3B: ACF con relación OR ===');
+                    ticn_ia_log('[Obtener posts para repeater] ✗ No se encontraron posts con ACF AND');
+                    ticn_ia_log('[Obtener posts para repeater] === INTENTO 3B: ACF con relación OR ===');
                     
                     $meta_query_or = array('relation' => 'OR');
                     
@@ -7404,26 +7374,26 @@ function obtener_posts_filtrados_para_repeater($post_object_field, $tecnologia, 
                     }
                     
                     $query = new WP_Query($query_args_acf_or);
-                    error_log('[Obtener posts para repeater] Query ACF OR - Posts encontrados: ' . $query->found_posts);
+                    ticn_ia_log('[Obtener posts para repeater] Query ACF OR - Posts encontrados: ' . $query->found_posts);
                     
                     if (!$query->have_posts()) {
-                        error_log('[Obtener posts para repeater] ✗✗✗ No se encontraron posts en ningún intento');
+                        ticn_ia_log('[Obtener posts para repeater] ✗✗✗ No se encontraron posts en ningún intento');
                         return array();
                     } else {
-                        error_log('[Obtener posts para repeater] ✓ Encontrados posts con ACF OR');
+                        ticn_ia_log('[Obtener posts para repeater] ✓ Encontrados posts con ACF OR');
                     }
                 } else {
-                    error_log('[Obtener posts para repeater] ✓ Encontrados posts con ACF AND');
+                    ticn_ia_log('[Obtener posts para repeater] ✓ Encontrados posts con ACF AND');
                 }
             } else {
-                error_log('[Obtener posts para repeater] ✗ No hay valores en perfil_usuario para buscar por ACF');
+                ticn_ia_log('[Obtener posts para repeater] ✗ No hay valores en perfil_usuario para buscar por ACF');
                 return array();
             }
         }
     }
     
     // Analizar posts en lotes para optimizar rendimiento
-    error_log('[Obtener posts para repeater] Analizando ' . count($query->posts) . ' posts en lotes');
+    ticn_ia_log('[Obtener posts para repeater] Analizando ' . count($query->posts) . ' posts en lotes');
     $posts_con_scores = array();
     
     // Dividir posts en lotes de 15 para análisis masivo
@@ -7431,11 +7401,11 @@ function obtener_posts_filtrados_para_repeater($post_object_field, $tecnologia, 
     $lotes = array_chunk($query->posts, $tamano_lote);
     $total_lotes = count($lotes);
     
-    error_log('[Obtener posts para repeater] Dividiendo en ' . $total_lotes . ' lotes de máximo ' . $tamano_lote . ' posts');
+    ticn_ia_log('[Obtener posts para repeater] Dividiendo en ' . $total_lotes . ' lotes de máximo ' . $tamano_lote . ' posts');
     
     foreach ($lotes as $indice_lote => $posts_lote) {
         $num_lote = $indice_lote + 1;
-        error_log('[Obtener posts para repeater] Procesando lote ' . $num_lote . '/' . $total_lotes . ' (' . count($posts_lote) . ' posts)');
+        ticn_ia_log('[Obtener posts para repeater] Procesando lote ' . $num_lote . '/' . $total_lotes . ' (' . count($posts_lote) . ' posts)');
         
         $analisis_lote = analizar_adecuacion_posts_lote_ia(
             $posts_lote,
@@ -7461,7 +7431,7 @@ function obtener_posts_filtrados_para_repeater($post_object_field, $tecnologia, 
             }
         } else {
             $error_msg = is_wp_error($analisis_lote) ? $analisis_lote->get_error_message() : 'Error desconocido';
-            error_log('[Obtener posts para repeater] ✗ Error analizando lote ' . $num_lote . ': ' . $error_msg);
+            ticn_ia_log('[Obtener posts para repeater] ✗ Error analizando lote ' . $num_lote . ': ' . $error_msg);
             
             // Asignar score 0 a todos los posts del lote con error
             foreach ($posts_lote as $post) {
@@ -7474,7 +7444,7 @@ function obtener_posts_filtrados_para_repeater($post_object_field, $tecnologia, 
         }
     }
     
-    error_log('[Obtener posts para repeater] Análisis completado. Total posts con score: ' . count($posts_con_scores));
+    ticn_ia_log('[Obtener posts para repeater] Análisis completado. Total posts con score: ' . count($posts_con_scores));
     
     // Ordenar por score (mayor a menor) primero
     usort($posts_con_scores, function($a, $b) {
@@ -7524,12 +7494,12 @@ function obtener_posts_filtrados_para_repeater($post_object_field, $tecnologia, 
         $posts_agrupados_por_rango['bajo']
     );
     
-    error_log('[Obtener posts para repeater] Posts ordenados por score y mezclados aleatoriamente dentro de rangos');
+    ticn_ia_log('[Obtener posts para repeater] Posts ordenados por score y mezclados aleatoriamente dentro de rangos');
     
     // Si hay más de 2 post_types, limitar a máximo 2 posts por post_type
     $num_post_types = count($post_types_validos);
     if ($num_post_types > 2) {
-        error_log('[Obtener posts para repeater] Más de 2 post_types detectados (' . $num_post_types . ') - Limitando a máximo 2 posts por post_type');
+        ticn_ia_log('[Obtener posts para repeater] Más de 2 post_types detectados (' . $num_post_types . ') - Limitando a máximo 2 posts por post_type');
         
         // Agrupar posts por post_type
         $posts_por_tipo = array();
@@ -7556,13 +7526,13 @@ function obtener_posts_filtrados_para_repeater($post_object_field, $tecnologia, 
         
         // Log de distribución por tipo
         foreach ($posts_por_tipo as $post_type => $posts_del_tipo) {
-            error_log('[Obtener posts para repeater]   Post type ' . $post_type . ': ' . count($posts_del_tipo) . ' posts');
+            ticn_ia_log('[Obtener posts para repeater]   Post type ' . $post_type . ': ' . count($posts_del_tipo) . ' posts');
         }
         
         $posts_filtrados = $posts_filtrados_por_tipo;
-        error_log('[Obtener posts para repeater] Total posts después de limitar por tipo: ' . count($posts_filtrados));
+        ticn_ia_log('[Obtener posts para repeater] Total posts después de limitar por tipo: ' . count($posts_filtrados));
     } else {
-        error_log('[Obtener posts para repeater] Total posts con score positivo: ' . count($posts_filtrados));
+        ticn_ia_log('[Obtener posts para repeater] Total posts con score positivo: ' . count($posts_filtrados));
     }
     
     return $posts_filtrados;
@@ -7705,14 +7675,14 @@ function analizar_adecuacion_posts_lote_ia($posts, $contexto, $titulo_landing, $
     ));
     
     if (is_wp_error($response)) {
-        error_log('[Analizar lote de posts] Error al llamar a OpenAI: ' . $response->get_error_message());
+        ticn_ia_log('[Analizar lote de posts] Error al llamar a OpenAI: ' . $response->get_error_message());
         return new WP_Error('api_error', 'Error al llamar a la API de OpenAI: ' . $response->get_error_message(), array('status' => 500));
     }
     
     $raw = json_decode(wp_remote_retrieve_body($response), true);
     
     if (!isset($raw['choices'][0]['message']['content'])) {
-        error_log('[Analizar lote de posts] Respuesta inválida de OpenAI');
+        ticn_ia_log('[Analizar lote de posts] Respuesta inválida de OpenAI');
         return new WP_Error('invalid_response', 'Respuesta inválida de la API de OpenAI.', array('status' => 500));
     }
     
@@ -7734,13 +7704,13 @@ function analizar_adecuacion_posts_lote_ia($posts, $contexto, $titulo_landing, $
     $resultado = json_decode($contenido_json, true);
     
     if (json_last_error() !== JSON_ERROR_NONE) {
-        error_log('[Analizar lote de posts] Error al decodificar JSON: ' . json_last_error_msg());
-        error_log('[Analizar lote de posts] JSON recibido: ' . $contenido_json);
+        ticn_ia_log('[Analizar lote de posts] Error al decodificar JSON: ' . json_last_error_msg());
+        ticn_ia_log('[Analizar lote de posts] JSON recibido: ' . $contenido_json);
         return new WP_Error('json_error', 'Error al decodificar JSON: ' . json_last_error_msg(), array('status' => 500));
     }
     
     if (empty($resultado) || !is_array($resultado) || !isset($resultado['posts']) || !is_array($resultado['posts'])) {
-        error_log('[Analizar lote de posts] Respuesta JSON inválida o sin array de posts');
+        ticn_ia_log('[Analizar lote de posts] Respuesta JSON inválida o sin array de posts');
         return new WP_Error('invalid_result', 'Respuesta JSON inválida o sin array de posts.', array('status' => 500));
     }
     
@@ -7770,7 +7740,7 @@ function analizar_adecuacion_posts_lote_ia($posts, $contexto, $titulo_landing, $
         );
     }
     
-    error_log('[Analizar lote de posts] Procesados ' . count($resultados_procesados) . ' de ' . count($posts) . ' posts');
+    ticn_ia_log('[Analizar lote de posts] Procesados ' . count($resultados_procesados) . ' de ' . count($posts) . ' posts');
     
     return $resultados_procesados;
 }
@@ -7889,14 +7859,14 @@ function analizar_adecuacion_post_ia($post_id, $contexto, $titulo_landing, $tecn
     ));
     
     if (is_wp_error($response)) {
-        error_log('[Analizar adecuación post] Error al llamar a OpenAI: ' . $response->get_error_message());
+        ticn_ia_log('[Analizar adecuación post] Error al llamar a OpenAI: ' . $response->get_error_message());
         return new WP_Error('api_error', 'Error al llamar a la API de OpenAI: ' . $response->get_error_message(), array('status' => 500));
     }
     
     $raw = json_decode(wp_remote_retrieve_body($response), true);
     
     if (!isset($raw['choices'][0]['message']['content'])) {
-        error_log('[Analizar adecuación post] Respuesta inválida de OpenAI');
+        ticn_ia_log('[Analizar adecuación post] Respuesta inválida de OpenAI');
         return new WP_Error('invalid_response', 'Respuesta inválida de la API de OpenAI.', array('status' => 500));
     }
     
@@ -7918,12 +7888,12 @@ function analizar_adecuacion_post_ia($post_id, $contexto, $titulo_landing, $tecn
     $resultado = json_decode($contenido_json, true);
     
     if (json_last_error() !== JSON_ERROR_NONE) {
-        error_log('[Analizar adecuación post] Error al decodificar JSON: ' . json_last_error_msg());
+        ticn_ia_log('[Analizar adecuación post] Error al decodificar JSON: ' . json_last_error_msg());
         return new WP_Error('json_error', 'Error al decodificar JSON: ' . json_last_error_msg(), array('status' => 500));
     }
     
     if (empty($resultado) || !is_array($resultado) || !isset($resultado['score'])) {
-        error_log('[Analizar adecuación post] Respuesta JSON inválida o sin score');
+        ticn_ia_log('[Analizar adecuación post] Respuesta JSON inválida o sin score');
         return new WP_Error('invalid_result', 'Respuesta JSON inválida o sin score.', array('status' => 500));
     }
     
@@ -7958,12 +7928,12 @@ function procesar_repeaters_con_post_object($contenido_generado, $sub_fields, $t
     $nivel++;
     $indent = str_repeat('  ', $nivel);
     
-    error_log($indent . '=== procesar_repeaters_con_post_object (nivel ' . $nivel . ') ===');
-    error_log($indent . 'Sub_fields count: ' . (is_array($sub_fields) ? count($sub_fields) : 0));
-    error_log($indent . 'Contenido keys disponibles: ' . implode(', ', array_keys($contenido_generado)));
+    ticn_ia_log($indent . '=== procesar_repeaters_con_post_object (nivel ' . $nivel . ') ===');
+    ticn_ia_log($indent . 'Sub_fields count: ' . (is_array($sub_fields) ? count($sub_fields) : 0));
+    ticn_ia_log($indent . 'Contenido keys disponibles: ' . implode(', ', array_keys($contenido_generado)));
     
     if (empty($sub_fields) || !is_array($sub_fields)) {
-        error_log($indent . 'No hay sub_fields, retornando contenido sin cambios');
+        ticn_ia_log($indent . 'No hay sub_fields, retornando contenido sin cambios');
         $nivel--;
         return array(
             'contenido' => $contenido_generado,
@@ -7976,30 +7946,30 @@ function procesar_repeaters_con_post_object($contenido_generado, $sub_fields, $t
         $name = isset($sub_field['name']) ? $sub_field['name'] : '';
         
         if (empty($name)) {
-            error_log($indent . 'Campo sin nombre, saltando');
+            ticn_ia_log($indent . 'Campo sin nombre, saltando');
             continue;
         }
         
-        error_log($indent . 'Procesando campo: ' . $name . ' - Tipo: ' . $tipo);
+        ticn_ia_log($indent . 'Procesando campo: ' . $name . ' - Tipo: ' . $tipo);
         
         // Para post_object, siempre procesar aunque no esté en contenido_generado
         // Para otros campos, solo procesar si están en contenido_generado
         if ($tipo !== 'post_object' && !isset($contenido_generado[$name])) {
-            error_log($indent . '  Campo ' . $name . ' no está en contenido_generado y no es post_object, saltando');
+            ticn_ia_log($indent . '  Campo ' . $name . ' no está en contenido_generado y no es post_object, saltando');
             continue;
         }
         
         // Inicializar campo si no existe (especialmente para post_object dentro de repeaters)
         if (!isset($contenido_generado[$name])) {
             $contenido_generado[$name] = '';
-            error_log($indent . '  Campo ' . $name . ' inicializado como vacío');
+            ticn_ia_log($indent . '  Campo ' . $name . ' inicializado como vacío');
         }
         
         // Si es un repeater, procesar recursivamente
         if ($tipo === 'repeater') {
-            error_log($indent . '  Campo ' . $name . ' es REPEATER');
+            ticn_ia_log($indent . '  Campo ' . $name . ' es REPEATER');
             $repeater_sub_fields = isset($sub_field['sub_fields']) ? $sub_field['sub_fields'] : array();
-            error_log($indent . '  Repeater tiene ' . count($repeater_sub_fields) . ' sub_fields');
+            ticn_ia_log($indent . '  Repeater tiene ' . count($repeater_sub_fields) . ' sub_fields');
             
             // Verificar si el repeater tiene post_object dentro
             $tiene_post_object = false;
@@ -8007,12 +7977,12 @@ function procesar_repeaters_con_post_object($contenido_generado, $sub_fields, $t
             foreach ($repeater_sub_fields as $repeater_sub_field) {
                 $repeater_sub_tipo = isset($repeater_sub_field['type']) ? $repeater_sub_field['type'] : '';
                 $repeater_sub_name = isset($repeater_sub_field['name']) ? $repeater_sub_field['name'] : '';
-                error_log($indent . '    Sub_field: ' . $repeater_sub_name . ' - Tipo: ' . $repeater_sub_tipo);
+                ticn_ia_log($indent . '    Sub_field: ' . $repeater_sub_name . ' - Tipo: ' . $repeater_sub_tipo);
                 
                 if ($repeater_sub_tipo === 'post_object') {
                     $tiene_post_object = true;
                     $post_object_field = $repeater_sub_field;
-                    error_log($indent . '    ✓ Repeater tiene POST_OBJECT: ' . $repeater_sub_name);
+                    ticn_ia_log($indent . '    ✓ Repeater tiene POST_OBJECT: ' . $repeater_sub_name);
                     break;
                 }
             }
@@ -8021,10 +7991,10 @@ function procesar_repeaters_con_post_object($contenido_generado, $sub_fields, $t
             $es_array = is_array($valor_repeater);
             $tiene_filas = $es_array && !empty($valor_repeater);
             
-            error_log($indent . '  Estado del repeater:');
-            error_log($indent . '    Existe: ' . (isset($contenido_generado[$name]) ? 'Sí' : 'No'));
-            error_log($indent . '    Es array: ' . ($es_array ? 'Sí' : 'No'));
-            error_log($indent . '    Tiene filas: ' . ($tiene_filas ? 'Sí (' . count($valor_repeater) . ')' : 'No'));
+            ticn_ia_log($indent . '  Estado del repeater:');
+            ticn_ia_log($indent . '    Existe: ' . (isset($contenido_generado[$name]) ? 'Sí' : 'No'));
+            ticn_ia_log($indent . '    Es array: ' . ($es_array ? 'Sí' : 'No'));
+            ticn_ia_log($indent . '    Tiene filas: ' . ($tiene_filas ? 'Sí (' . count($valor_repeater) . ')' : 'No'));
             
             // Si tiene post_object y el repeater está vacío o no existe, generar filas automáticamente
             if ($tiene_post_object && (!$es_array || !$tiene_filas)) {
@@ -8036,21 +8006,21 @@ function procesar_repeaters_con_post_object($contenido_generado, $sub_fields, $t
                     $contenido_generado[$name][] = array();
                 }
                 
-                error_log($indent . '    ✓ INICIALIZADO repeater con ' . $num_filas . ' filas vacías');
+                ticn_ia_log($indent . '    ✓ INICIALIZADO repeater con ' . $num_filas . ' filas vacías');
             }
             
             // Si no es array, inicializarlo
             if (!is_array($contenido_generado[$name])) {
                 $contenido_generado[$name] = array();
-                error_log($indent . '    Convertido a array vacío');
+                ticn_ia_log($indent . '    Convertido a array vacío');
             }
             
             $total_filas = count($contenido_generado[$name]);
-            error_log($indent . '  Total filas del repeater: ' . $total_filas);
+            ticn_ia_log($indent . '  Total filas del repeater: ' . $total_filas);
             
             // Si tiene post_object, hacer filtración única al inicio y distribuir posts
             if ($tiene_post_object && $post_object_field) {
-                error_log($indent . '  === FILTRACIÓN ÚNICA PARA REPEATER CON POST_OBJECT ===');
+                ticn_ia_log($indent . '  === FILTRACIÓN ÚNICA PARA REPEATER CON POST_OBJECT ===');
                 
                 // 1. Obtener pool de posts filtrados (UNA SOLA VEZ)
                 $posts_pool = obtener_posts_filtrados_para_repeater(
@@ -8066,20 +8036,20 @@ function procesar_repeaters_con_post_object($contenido_generado, $sub_fields, $t
                     $posts_excluidos
                 );
                 
-                error_log($indent . '  Posts obtenidos en pool: ' . count($posts_pool));
+                ticn_ia_log($indent . '  Posts obtenidos en pool: ' . count($posts_pool));
                 
                 if (empty($posts_pool)) {
-                    error_log($indent . '  ✗ No se encontraron posts, repeater quedará vacío');
+                    ticn_ia_log($indent . '  ✗ No se encontraron posts, repeater quedará vacío');
                 } else {
                     // 2. Obtener configuración del post_object
                     $multiple = isset($post_object_field['multiple']) && $post_object_field['multiple'] == 1;
                     $post_object_name = isset($post_object_field['name']) ? $post_object_field['name'] : '';
                     $max_posts_por_fila = $multiple ? 10 : 1; // Máximo 10 si es múltiple, 1 si es único
                     
-                    error_log($indent . '  Configuración post_object:');
-                    error_log($indent . '    Nombre: ' . $post_object_name);
-                    error_log($indent . '    Múltiple: ' . ($multiple ? 'Sí' : 'No'));
-                    error_log($indent . '    Max posts por fila: ' . $max_posts_por_fila);
+                    ticn_ia_log($indent . '  Configuración post_object:');
+                    ticn_ia_log($indent . '    Nombre: ' . $post_object_name);
+                    ticn_ia_log($indent . '    Múltiple: ' . ($multiple ? 'Sí' : 'No'));
+                    ticn_ia_log($indent . '    Max posts por fila: ' . $max_posts_por_fila);
                     
                     // 3. Calcular distribución para TODAS las filas
                     $indice_post = 0;
@@ -8117,29 +8087,29 @@ function procesar_repeaters_con_post_object($contenido_generado, $sub_fields, $t
                                 }
                             }
                             
-                            error_log($indent . '    Fila ' . ($fila_index + 1) . ': Asignados ' . count($posts_para_fila) . ' posts');
+                            ticn_ia_log($indent . '    Fila ' . ($fila_index + 1) . ': Asignados ' . count($posts_para_fila) . ' posts');
                         } else {
-                            error_log($indent . '    Fila ' . ($fila_index + 1) . ': Sin posts asignados (pool agotado)');
+                            ticn_ia_log($indent . '    Fila ' . ($fila_index + 1) . ': Sin posts asignados (pool agotado)');
                         }
                     }
                     
-                    error_log($indent . '  ✓ Distribución completada. Posts asignados: ' . $indice_post . ' de ' . $total_posts_disponibles);
+                    ticn_ia_log($indent . '  ✓ Distribución completada. Posts asignados: ' . $indice_post . ' de ' . $total_posts_disponibles);
                 }
             }
             
             $filas_procesadas = array();
-            error_log($indent . '  Procesando ' . $total_filas . ' filas del repeater para otros campos');
+            ticn_ia_log($indent . '  Procesando ' . $total_filas . ' filas del repeater para otros campos');
             
             // Procesar cada fila del repeater para otros campos (no post_object)
             foreach ($contenido_generado[$name] as $fila_index => $fila) {
-                error_log($indent . '  --- Fila ' . ($fila_index + 1) . ' de ' . $total_filas . ' ---');
+                ticn_ia_log($indent . '  --- Fila ' . ($fila_index + 1) . ' de ' . $total_filas . ' ---');
                 
                 if (!is_array($fila)) {
                     $fila = array();
-                    error_log($indent . '    Fila no era array, convertida a array vacío');
+                    ticn_ia_log($indent . '    Fila no era array, convertida a array vacío');
                 }
                 
-                error_log($indent . '    Fila antes de procesar: ' . print_r($fila, true));
+                ticn_ia_log($indent . '    Fila antes de procesar: ' . print_r($fila, true));
                 
                 // Si el post_object ya fue asignado en la distribución, crear una copia de sub_fields sin el post_object
                 $sub_fields_para_procesar = $repeater_sub_fields;
@@ -8150,7 +8120,7 @@ function procesar_repeaters_con_post_object($contenido_generado, $sub_fields, $t
                         return isset($sub_field['name']) && $sub_field['name'] !== $post_object_name;
                     });
                     $sub_fields_para_procesar = array_values($sub_fields_para_procesar); // Reindexar
-                    error_log($indent . '    Post_object ya asignado, procesando solo otros campos (' . count($sub_fields_para_procesar) . ' campos)');
+                    ticn_ia_log($indent . '    Post_object ya asignado, procesando solo otros campos (' . count($sub_fields_para_procesar) . ' campos)');
                 }
                 
                 $resultado_fila = procesar_repeaters_con_post_object(
@@ -8178,7 +8148,7 @@ function procesar_repeaters_con_post_object($contenido_generado, $sub_fields, $t
                     }
                 }
                 
-                error_log($indent . '    Fila después de procesar: ' . print_r($fila_procesada, true));
+                ticn_ia_log($indent . '    Fila después de procesar: ' . print_r($fila_procesada, true));
                 
                 // Verificar si la fila tiene contenido válido
                 $fila_valida = false;
@@ -8231,39 +8201,39 @@ function procesar_repeaters_con_post_object($contenido_generado, $sub_fields, $t
                 }
                 
                 // Solo agregar filas válidas
-                error_log($indent . '    Fila válida: ' . ($fila_valida ? 'SÍ' : 'NO'));
+                ticn_ia_log($indent . '    Fila válida: ' . ($fila_valida ? 'SÍ' : 'NO'));
                 if ($fila_valida) {
                     $filas_procesadas[] = $fila_procesada;
-                    error_log($indent . '    ✓ Fila agregada a filas_procesadas');
+                    ticn_ia_log($indent . '    ✓ Fila agregada a filas_procesadas');
                 } else {
-                    error_log($indent . '    ✗ Fila descartada (sin contenido válido)');
+                    ticn_ia_log($indent . '    ✗ Fila descartada (sin contenido válido)');
                 }
             }
             
             // Actualizar el repeater con solo las filas válidas
-            error_log($indent . '  Total filas válidas: ' . count($filas_procesadas) . ' de ' . $total_filas);
+            ticn_ia_log($indent . '  Total filas válidas: ' . count($filas_procesadas) . ' de ' . $total_filas);
             
             // Si el repeater tiene post_object y quedó vacío, eliminar el repeater completamente
             if ($tiene_post_object && empty($filas_procesadas)) {
-                error_log($indent . '  ✗✗ Repeater ' . $name . ' quedó vacío (tenía post_object pero ninguna fila válida)');
-                error_log($indent . '  Eliminando repeater ' . $name . ' del contenido');
+                ticn_ia_log($indent . '  ✗✗ Repeater ' . $name . ' quedó vacío (tenía post_object pero ninguna fila válida)');
+                ticn_ia_log($indent . '  Eliminando repeater ' . $name . ' del contenido');
                 unset($contenido_generado[$name]);
             } else {
                 $contenido_generado[$name] = $filas_procesadas;
-                error_log($indent . '  ✓ Repeater ' . $name . ' actualizado con ' . count($filas_procesadas) . ' filas');
+                ticn_ia_log($indent . '  ✓ Repeater ' . $name . ' actualizado con ' . count($filas_procesadas) . ' filas');
             }
         }
         // Si es un post_object directo (dentro de un repeater o no), procesarlo solo si no tiene valor válido
         elseif ($tipo === 'post_object') {
-            error_log($indent . '  Campo ' . $name . ' es POST_OBJECT');
+            ticn_ia_log($indent . '  Campo ' . $name . ' es POST_OBJECT');
             
             // Verificar si ya tiene un valor válido (puede haber sido asignado en distribución de repeater)
             $valor_actual = isset($contenido_generado[$name]) ? $contenido_generado[$name] : '';
             
-            error_log($indent . '    Valor actual: ' . print_r($valor_actual, true));
-            error_log($indent . '    Es numérico: ' . (is_numeric($valor_actual) ? 'Sí' : 'No'));
-            error_log($indent . '    Es array: ' . (is_array($valor_actual) ? 'Sí' : 'No'));
-            error_log($indent . '    Está vacío: ' . (empty($valor_actual) ? 'Sí' : 'No'));
+            ticn_ia_log($indent . '    Valor actual: ' . print_r($valor_actual, true));
+            ticn_ia_log($indent . '    Es numérico: ' . (is_numeric($valor_actual) ? 'Sí' : 'No'));
+            ticn_ia_log($indent . '    Es array: ' . (is_array($valor_actual) ? 'Sí' : 'No'));
+            ticn_ia_log($indent . '    Está vacío: ' . (empty($valor_actual) ? 'Sí' : 'No'));
             
             // Verificar si ya tiene un valor válido (numérico o array de IDs)
             $tiene_valor_valido = false;
@@ -8283,13 +8253,13 @@ function procesar_repeaters_con_post_object($contenido_generado, $sub_fields, $t
                 }
             }
             
-            error_log($indent . '    Tiene valor válido: ' . ($tiene_valor_valido ? 'SÍ' : 'NO'));
+            ticn_ia_log($indent . '    Tiene valor válido: ' . ($tiene_valor_valido ? 'SÍ' : 'NO'));
             
             // Solo procesar si no tiene valor válido (no fue asignado previamente en distribución)
             if (!$tiene_valor_valido) {
                 $post_types_campo = isset($sub_field['post_type']) ? $sub_field['post_type'] : 'ninguno';
-                error_log($indent . '    Procesando post_object: ' . $name);
-                error_log($indent . '    Post types configurados: ' . print_r($post_types_campo, true));
+                ticn_ia_log($indent . '    Procesando post_object: ' . $name);
+                ticn_ia_log($indent . '    Post types configurados: ' . print_r($post_types_campo, true));
                 
                 $posts_seleccionados = procesar_campo_post_object(
                     $sub_field,
@@ -8304,7 +8274,7 @@ function procesar_repeaters_con_post_object($contenido_generado, $sub_fields, $t
                     $posts_excluidos
                 );
                 
-                error_log($indent . '    Posts seleccionados: ' . print_r($posts_seleccionados, true));
+                ticn_ia_log($indent . '    Posts seleccionados: ' . print_r($posts_seleccionados, true));
                 
                 if (!empty($posts_seleccionados)) {
                     $multiple = isset($sub_field['multiple']) && $sub_field['multiple'] == 1;
@@ -8313,22 +8283,22 @@ function procesar_repeaters_con_post_object($contenido_generado, $sub_fields, $t
                     } else {
                         $contenido_generado[$name] = is_array($posts_seleccionados) ? $posts_seleccionados[0] : $posts_seleccionados;
                     }
-                    error_log($indent . '    ✓ Post_object ' . $name . ' actualizado con valor: ' . print_r($contenido_generado[$name], true));
+                    ticn_ia_log($indent . '    ✓ Post_object ' . $name . ' actualizado con valor: ' . print_r($contenido_generado[$name], true));
                 } else {
                     // Si no se encontraron posts, dejar vacío
                     $multiple = isset($sub_field['multiple']) && $sub_field['multiple'] == 1;
                     $contenido_generado[$name] = $multiple ? array() : '';
-                    error_log($indent . '    ✗ No se encontraron posts para ' . $name);
+                    ticn_ia_log($indent . '    ✗ No se encontraron posts para ' . $name);
                 }
             } else {
-                error_log($indent . '    Post_object ' . $name . ' ya tiene valor válido (asignado previamente), saltando procesamiento');
+                ticn_ia_log($indent . '    Post_object ' . $name . ' ya tiene valor válido (asignado previamente), saltando procesamiento');
             }
         }
     }
     
     $nivel--;
-    error_log($indent . '=== FIN procesar_repeaters_con_post_object (nivel ' . ($nivel + 1) . ') ===');
-    error_log($indent . 'Retornando contenido con keys: ' . implode(', ', array_keys($contenido_generado)));
+    ticn_ia_log($indent . '=== FIN procesar_repeaters_con_post_object (nivel ' . ($nivel + 1) . ') ===');
+    ticn_ia_log($indent . 'Retornando contenido con keys: ' . implode(', ', array_keys($contenido_generado)));
     
     // Extraer posts asignados del contenido para rastreo
     $posts_asignados_repeaters = array();
@@ -8376,7 +8346,7 @@ function procesar_repeaters_con_post_object($contenido_generado, $sub_fields, $t
         }
     }
     
-    error_log($indent . 'Posts asignados en repeaters: ' . count($posts_asignados_repeaters));
+    ticn_ia_log($indent . 'Posts asignados en repeaters: ' . count($posts_asignados_repeaters));
     
     return array(
         'contenido' => $contenido_generado,
@@ -8392,20 +8362,20 @@ function procesar_repeaters_con_post_object($contenido_generado, $sub_fields, $t
  * @return bool True si el módulo tiene contenido válido, False si debe eliminarse
  */
 function validar_modulo_tiene_contenido($contenido_modulo, $modulo) {
-    error_log('[Validar módulo] === INICIO validar_modulo_tiene_contenido ===');
-    error_log('[Validar módulo] Módulo: ' . (isset($modulo['name']) ? $modulo['name'] : 'sin nombre'));
+    ticn_ia_log('[Validar módulo] === INICIO validar_modulo_tiene_contenido ===');
+    ticn_ia_log('[Validar módulo] Módulo: ' . (isset($modulo['name']) ? $modulo['name'] : 'sin nombre'));
     
     if (empty($contenido_modulo) || !is_array($contenido_modulo)) {
-        error_log('[Validar módulo] ✗ Contenido vacío o no es array');
+        ticn_ia_log('[Validar módulo] ✗ Contenido vacío o no es array');
         return false;
     }
     
-    error_log('[Validar módulo] Contenido keys: ' . implode(', ', array_keys($contenido_modulo)));
+    ticn_ia_log('[Validar módulo] Contenido keys: ' . implode(', ', array_keys($contenido_modulo)));
     
     // Si no tiene sub_fields, validar que tenga al menos algún contenido
     if (empty($modulo['sub_fields']) || !is_array($modulo['sub_fields'])) {
         $tiene_contenido = !empty($contenido_modulo);
-        error_log('[Validar módulo] Sin sub_fields - Tiene contenido: ' . ($tiene_contenido ? 'Sí' : 'No'));
+        ticn_ia_log('[Validar módulo] Sin sub_fields - Tiene contenido: ' . ($tiene_contenido ? 'Sí' : 'No'));
         return $tiene_contenido;
     }
     
@@ -8417,7 +8387,7 @@ function validar_modulo_tiene_contenido($contenido_modulo, $modulo) {
         $tipo = isset($sub_field['type']) ? $sub_field['type'] : '';
         $name = isset($sub_field['name']) ? $sub_field['name'] : '';
         
-        error_log('[Validar módulo] Validando campo: ' . $name . ' - Tipo: ' . $tipo);
+        ticn_ia_log('[Validar módulo] Validando campo: ' . $name . ' - Tipo: ' . $tipo);
         
         if (empty($name)) {
             continue;
@@ -8432,13 +8402,13 @@ function validar_modulo_tiene_contenido($contenido_modulo, $modulo) {
                     $repeater_sub_tipo = isset($repeater_sub_field['type']) ? $repeater_sub_field['type'] : '';
                     if ($repeater_sub_tipo === 'post_object') {
                         $repeaters_vacios[] = $name;
-                        error_log('[Validar módulo] ✗ Repeater ' . $name . ' no existe y tiene post_object');
+                        ticn_ia_log('[Validar módulo] ✗ Repeater ' . $name . ' no existe y tiene post_object');
                         break;
                     }
                 }
             } elseif ($tipo === 'post_object') {
                 $post_objects_vacios[] = $name;
-                error_log('[Validar módulo] ✗ Post_object ' . $name . ' no existe');
+                ticn_ia_log('[Validar módulo] ✗ Post_object ' . $name . ' no existe');
             }
             continue;
         }
@@ -8447,7 +8417,7 @@ function validar_modulo_tiene_contenido($contenido_modulo, $modulo) {
         
         // Si es un repeater, validar que tenga al menos una fila válida
         if ($tipo === 'repeater') {
-            error_log('[Validar módulo]   Repeater ' . $name . ' - Valor: ' . (is_array($valor) ? 'array con ' . count($valor) . ' elementos' : 'no array'));
+            ticn_ia_log('[Validar módulo]   Repeater ' . $name . ' - Valor: ' . (is_array($valor) ? 'array con ' . count($valor) . ' elementos' : 'no array'));
             
             if (is_array($valor) && !empty($valor)) {
                 // Verificar que al menos una fila tenga contenido válido
@@ -8494,14 +8464,14 @@ function validar_modulo_tiene_contenido($contenido_modulo, $modulo) {
                     }
                 }
                 
-                error_log('[Validar módulo]   Repeater ' . $name . ' tiene ' . $filas_validas . ' filas válidas de ' . count($valor));
+                ticn_ia_log('[Validar módulo]   Repeater ' . $name . ' tiene ' . $filas_validas . ' filas válidas de ' . count($valor));
                 
                 if ($filas_validas > 0) {
                     $tiene_contenido_valido = true;
                 } elseif ($tiene_post_object) {
                     // Si tiene post_object pero ninguna fila válida, es crítico
                     $repeaters_vacios[] = $name;
-                    error_log('[Validar módulo]   ✗ Repeater ' . $name . ' tiene post_object pero ninguna fila válida');
+                    ticn_ia_log('[Validar módulo]   ✗ Repeater ' . $name . ' tiene post_object pero ninguna fila válida');
                 }
             } else {
                 // Repeater vacío - verificar si tiene post_object
@@ -8510,7 +8480,7 @@ function validar_modulo_tiene_contenido($contenido_modulo, $modulo) {
                     $repeater_sub_tipo = isset($repeater_sub_field['type']) ? $repeater_sub_field['type'] : '';
                     if ($repeater_sub_tipo === 'post_object') {
                         $repeaters_vacios[] = $name;
-                        error_log('[Validar módulo]   ✗ Repeater ' . $name . ' está vacío y tiene post_object');
+                        ticn_ia_log('[Validar módulo]   ✗ Repeater ' . $name . ' está vacío y tiene post_object');
                         break;
                     }
                 }
@@ -8518,36 +8488,36 @@ function validar_modulo_tiene_contenido($contenido_modulo, $modulo) {
         }
         // Si es un post_object, debe tener valor
         elseif ($tipo === 'post_object') {
-            error_log('[Validar módulo]   Post_object ' . $name . ' - Valor: ' . print_r($valor, true));
+            ticn_ia_log('[Validar módulo]   Post_object ' . $name . ' - Valor: ' . print_r($valor, true));
             
             if (!empty($valor) && (is_numeric($valor) || (is_array($valor) && !empty($valor)))) {
                 $tiene_contenido_valido = true;
-                error_log('[Validar módulo]   ✓ Post_object ' . $name . ' tiene valor válido');
+                ticn_ia_log('[Validar módulo]   ✓ Post_object ' . $name . ' tiene valor válido');
             } else {
                 $post_objects_vacios[] = $name;
-                error_log('[Validar módulo]   ✗ Post_object ' . $name . ' está vacío');
+                ticn_ia_log('[Validar módulo]   ✗ Post_object ' . $name . ' está vacío');
             }
         }
         // Para otros campos, cualquier valor no vacío cuenta
         else {
             if ($valor !== '' && $valor !== null && $valor !== array()) {
                 $tiene_contenido_valido = true;
-                error_log('[Validar módulo]   ✓ Campo ' . $name . ' tiene contenido');
+                ticn_ia_log('[Validar módulo]   ✓ Campo ' . $name . ' tiene contenido');
             }
         }
     }
     
     // Si hay repeaters o post_objects vacíos críticos, el módulo no es válido
     if (!empty($repeaters_vacios) || !empty($post_objects_vacios)) {
-        error_log('[Validar módulo] ✗ Módulo tiene campos críticos vacíos:');
-        error_log('[Validar módulo]   Repeaters vacíos: ' . implode(', ', $repeaters_vacios));
-        error_log('[Validar módulo]   Post_objects vacíos: ' . implode(', ', $post_objects_vacios));
-        error_log('[Validar módulo] ✗✗ MÓDULO SERÁ ELIMINADO');
+        ticn_ia_log('[Validar módulo] ✗ Módulo tiene campos críticos vacíos:');
+        ticn_ia_log('[Validar módulo]   Repeaters vacíos: ' . implode(', ', $repeaters_vacios));
+        ticn_ia_log('[Validar módulo]   Post_objects vacíos: ' . implode(', ', $post_objects_vacios));
+        ticn_ia_log('[Validar módulo] ✗✗ MÓDULO SERÁ ELIMINADO');
         return false;
     }
     
-    error_log('[Validar módulo] Resultado final: ' . ($tiene_contenido_valido ? 'VÁLIDO' : 'INVÁLIDO'));
-    error_log('[Validar módulo] === FIN validar_modulo_tiene_contenido ===');
+    ticn_ia_log('[Validar módulo] Resultado final: ' . ($tiene_contenido_valido ? 'VÁLIDO' : 'INVÁLIDO'));
+    ticn_ia_log('[Validar módulo] === FIN validar_modulo_tiene_contenido ===');
     
     return $tiene_contenido_valido;
 }
@@ -8824,7 +8794,7 @@ function obtener_feed_rss_fuente($feed_url, $nombre_fuente, $nivel, $limite = 10
     
     // Si este feed ha fallado recientemente, no intentar de nuevo
     if (isset($failed_feeds[$feed_url]) && $failed_feeds[$feed_url] > time()) {
-        error_log('[RSS] Feed de ' . $nombre_fuente . ' está en caché de fallos, saltando...');
+        ticn_ia_log('[RSS] Feed de ' . $nombre_fuente . ' está en caché de fallos, saltando...');
         return array();
     }
     
@@ -8835,7 +8805,7 @@ function obtener_feed_rss_fuente($feed_url, $nombre_fuente, $nivel, $limite = 10
     $feed = fetch_feed($feed_url);
     
     if (is_wp_error($feed)) {
-        error_log('[RSS] Error al obtener feed de ' . $nombre_fuente . ': ' . $feed->get_error_message());
+        ticn_ia_log('[RSS] Error al obtener feed de ' . $nombre_fuente . ': ' . $feed->get_error_message());
         
         // Cachear este feed como fallido por 24 horas
         $failed_feeds[$feed_url] = time() + (24 * HOUR_IN_SECONDS);
@@ -8849,7 +8819,7 @@ function obtener_feed_rss_fuente($feed_url, $nombre_fuente, $nivel, $limite = 10
     $rss_items = $feed->get_items(0, $maxitems);
     
     if (empty($rss_items)) {
-        error_log('[RSS] No se encontraron items en feed de ' . $nombre_fuente);
+        ticn_ia_log('[RSS] No se encontraron items en feed de ' . $nombre_fuente);
         return array();
     }
     
@@ -8887,7 +8857,7 @@ function obtener_feed_rss_fuente($feed_url, $nombre_fuente, $nivel, $limite = 10
         );
     }
     
-    error_log('[RSS] Obtenidas ' . count($noticias) . ' noticias de ' . $nombre_fuente);
+    ticn_ia_log('[RSS] Obtenidas ' . count($noticias) . ' noticias de ' . $nombre_fuente);
     return $noticias;
 }
 
@@ -8910,16 +8880,16 @@ function obtener_feed_rss_fuente($feed_url, $nombre_fuente, $nivel, $limite = 10
  */
 function filtrar_noticias_por_parametros($noticias, $parametros = array(), $api_key = '') {
     if (empty($noticias)) {
-        error_log('[Filtrar Noticias IA] No hay noticias para filtrar');
+        ticn_ia_log('[Filtrar Noticias IA] No hay noticias para filtrar');
         return array();
     }
     
     if (empty($api_key)) {
-        error_log('[Filtrar Noticias IA] No hay API key, retornando todas las noticias sin filtrar');
+        ticn_ia_log('[Filtrar Noticias IA] No hay API key, retornando todas las noticias sin filtrar');
         return $noticias;
     }
     
-    error_log('[Filtrar Noticias IA] Iniciando filtrado IA para ' . count($noticias) . ' noticias');
+    ticn_ia_log('[Filtrar Noticias IA] Iniciando filtrado IA para ' . count($noticias) . ' noticias');
     
     // Obtener TODAS las taxonomías disponibles del sistema
     $taxonomias_disponibles = array(
@@ -9109,14 +9079,14 @@ PROMPT;
         ));
         
         if (is_wp_error($response)) {
-            error_log('[Filtrar Noticias IA] Error en API: ' . $response->get_error_message());
+            ticn_ia_log('[Filtrar Noticias IA] Error en API: ' . $response->get_error_message());
             continue;
         }
         
         $raw = json_decode(wp_remote_retrieve_body($response), true);
         
         if (!isset($raw['choices'][0]['message']['content'])) {
-            error_log('[Filtrar Noticias IA] Respuesta inválida de OpenAI');
+            ticn_ia_log('[Filtrar Noticias IA] Respuesta inválida de OpenAI');
             continue;
         }
         
@@ -9129,7 +9099,7 @@ PROMPT;
         $analisis = json_decode($raw['choices'][0]['message']['content'], true);
         
         if (empty($analisis['noticias'])) {
-            error_log('[Filtrar Noticias IA] No se pudo parsear análisis');
+            ticn_ia_log('[Filtrar Noticias IA] No se pudo parsear análisis');
             continue;
         }
         
@@ -9157,9 +9127,9 @@ PROMPT;
                 
                 $noticias_filtradas[] = $noticia;
                 
-                error_log('[Filtrar Noticias IA] ✓ Relevante (score: ' . $resultado['score_relevancia'] . '): ' . substr($noticia['titulo'], 0, 60));
+                ticn_ia_log('[Filtrar Noticias IA] ✓ Relevante (score: ' . $resultado['score_relevancia'] . '): ' . substr($noticia['titulo'], 0, 60));
             } else {
-                error_log('[Filtrar Noticias IA] ✗ No relevante: ' . substr($lote[$noticia_idx]['titulo'], 0, 60));
+                ticn_ia_log('[Filtrar Noticias IA] ✗ No relevante: ' . substr($lote[$noticia_idx]['titulo'], 0, 60));
             }
         }
         
@@ -9172,7 +9142,7 @@ PROMPT;
         return $b['relevancia'] - $a['relevancia'];
     });
     
-    error_log('[Filtrar Noticias IA] ✓✓ Filtradas ' . count($noticias_filtradas) . ' de ' . count($noticias) . ' noticias usando IA semántica');
+    ticn_ia_log('[Filtrar Noticias IA] ✓✓ Filtradas ' . count($noticias_filtradas) . ' de ' . count($noticias) . ' noticias usando IA semántica');
     
     return $noticias_filtradas;
 }
@@ -9193,7 +9163,7 @@ function traducir_noticias_a_espanol($noticias, $api_key) {
     $batch_size = 5; // Traducir 5 noticias por lote para optimizar
     $batches = array_chunk($noticias, $batch_size);
     
-    error_log('[Traducción] Procesando ' . count($batches) . ' lotes de noticias');
+    ticn_ia_log('[Traducción] Procesando ' . count($batches) . ' lotes de noticias');
     
     foreach ($batches as $batch_index => $batch) {
         // Preparar texto para traducción
@@ -9245,7 +9215,7 @@ function traducir_noticias_a_espanol($noticias, $api_key) {
         ));
         
         if (is_wp_error($response)) {
-            error_log('[Traducción] Error en lote ' . ($batch_index + 1) . ': ' . $response->get_error_message());
+            ticn_ia_log('[Traducción] Error en lote ' . ($batch_index + 1) . ': ' . $response->get_error_message());
             // Si falla, mantener originales
             $noticias_traducidas = array_merge($noticias_traducidas, $batch);
             continue;
@@ -9258,7 +9228,7 @@ function traducir_noticias_a_espanol($noticias, $api_key) {
         }
         
         if (!isset($body['choices'][0]['message']['content'])) {
-            error_log('[Traducción] Respuesta inválida de OpenAI en lote ' . ($batch_index + 1));
+            ticn_ia_log('[Traducción] Respuesta inválida de OpenAI en lote ' . ($batch_index + 1));
             $noticias_traducidas = array_merge($noticias_traducidas, $batch);
             continue;
         }
@@ -9273,7 +9243,7 @@ function traducir_noticias_a_espanol($noticias, $api_key) {
         $traducciones = json_decode($respuesta_ia, true);
         
         if (!is_array($traducciones)) {
-            error_log('[Traducción] JSON inválido en lote ' . ($batch_index + 1) . ': ' . $respuesta_ia);
+            ticn_ia_log('[Traducción] JSON inválido en lote ' . ($batch_index + 1) . ': ' . $respuesta_ia);
             $noticias_traducidas = array_merge($noticias_traducidas, $batch);
             continue;
         }
@@ -9288,13 +9258,13 @@ function traducir_noticias_a_espanol($noticias, $api_key) {
                         $noticia['descripcion'] = $trad['descripcion'];
                     }
                     $traduccion_encontrada = true;
-                    error_log('[Traducción] ✓ Traducida: ' . substr($noticia['titulo'], 0, 60));
+                    ticn_ia_log('[Traducción] ✓ Traducida: ' . substr($noticia['titulo'], 0, 60));
                     break;
                 }
             }
             
             if (!$traduccion_encontrada) {
-                error_log('[Traducción] ⚠️ No se encontró traducción para índice ' . $index . ', manteniendo original');
+                ticn_ia_log('[Traducción] ⚠️ No se encontró traducción para índice ' . $index . ', manteniendo original');
             }
             
             $noticias_traducidas[] = $noticia;
@@ -9341,7 +9311,7 @@ function obtener_noticias_externas($params = array()) {
     
     $params = wp_parse_args($params, $defaults);
     
-    error_log('[Noticias Externas] Iniciando obtención de noticias con params: ' . print_r($params, true));
+    ticn_ia_log('[Noticias Externas] Iniciando obtención de noticias con params: ' . print_r($params, true));
     
     // Generar clave de caché basada en parámetros
     $cache_key = 'noticias_externas_' . md5(serialize($params));
@@ -9349,7 +9319,7 @@ function obtener_noticias_externas($params = array()) {
     // Intentar obtener desde caché
     $noticias_cached = get_transient($cache_key);
     if ($noticias_cached !== false && !empty($noticias_cached)) {
-        error_log('[Noticias Externas] Noticias obtenidas desde caché (' . count($noticias_cached) . ' items)');
+        ticn_ia_log('[Noticias Externas] Noticias obtenidas desde caché (' . count($noticias_cached) . ' items)');
         return $noticias_cached;
     }
     
@@ -9357,7 +9327,7 @@ function obtener_noticias_externas($params = array()) {
     $fuentes = mapear_fuentes_a_feeds();
     
     if (empty($fuentes)) {
-        error_log('[Noticias Externas] No hay fuentes configuradas');
+        ticn_ia_log('[Noticias Externas] No hay fuentes configuradas');
         return array();
     }
     
@@ -9379,11 +9349,11 @@ function obtener_noticias_externas($params = array()) {
     }
     
     if (empty($fuentes_filtradas)) {
-        error_log('[Noticias Externas] No hay fuentes que cumplan los filtros');
+        ticn_ia_log('[Noticias Externas] No hay fuentes que cumplan los filtros');
         return array();
     }
     
-    error_log('[Noticias Externas] Procesando ' . count($fuentes_filtradas) . ' fuentes');
+    ticn_ia_log('[Noticias Externas] Procesando ' . count($fuentes_filtradas) . ' fuentes');
     
     // Obtener noticias de cada fuente
     $todas_noticias = array();
@@ -9404,11 +9374,11 @@ function obtener_noticias_externas($params = array()) {
     }
     
     if (empty($todas_noticias)) {
-        error_log('[Noticias Externas] No se obtuvieron noticias de ninguna fuente');
+        ticn_ia_log('[Noticias Externas] No se obtuvieron noticias de ninguna fuente');
         return array();
     }
     
-    error_log('[Noticias Externas] Total noticias obtenidas antes de filtrar con IA: ' . count($todas_noticias));
+    ticn_ia_log('[Noticias Externas] Total noticias obtenidas antes de filtrar con IA: ' . count($todas_noticias));
     
     // Filtrar con IA usando taxonomías
     if (!empty($params['api_key'])) {
@@ -9429,16 +9399,16 @@ function obtener_noticias_externas($params = array()) {
             $params['api_key']
         );
         
-        error_log('[Noticias Externas] Noticias después de filtrado IA: ' . count($todas_noticias));
+        ticn_ia_log('[Noticias Externas] Noticias después de filtrado IA: ' . count($todas_noticias));
     } else {
-        error_log('[Noticias Externas] Sin API key, no se filtrará con IA');
+        ticn_ia_log('[Noticias Externas] Sin API key, no se filtrará con IA');
     }
     
     // Traducir noticias al español si hay API key
     if (!empty($params['api_key']) && !empty($todas_noticias)) {
-        error_log('[Traducción Noticias] Iniciando traducción de ' . count($todas_noticias) . ' noticias al español');
+        ticn_ia_log('[Traducción Noticias] Iniciando traducción de ' . count($todas_noticias) . ' noticias al español');
         $todas_noticias = traducir_noticias_a_espanol($todas_noticias, $params['api_key']);
-        error_log('[Traducción Noticias] Traducción completada');
+        ticn_ia_log('[Traducción Noticias] Traducción completada');
     }
     
     // Ordenar por fecha (más reciente primero) y luego por relevancia
@@ -9462,7 +9432,7 @@ function obtener_noticias_externas($params = array()) {
     // Guardar en caché
     set_transient($cache_key, $noticias_limitadas, $params['cache_tiempo']);
     
-    error_log('[Noticias Externas] Retornando ' . count($noticias_limitadas) . ' noticias (después de filtrar y limitar)');
+    ticn_ia_log('[Noticias Externas] Retornando ' . count($noticias_limitadas) . ' noticias (después de filtrar y limitar)');
     
     return $noticias_limitadas;
 }
@@ -10001,11 +9971,11 @@ function procesar_job_background($job) {
     $job_id = $job['id'];
     $job_type = $job['job_type'];
     
-    error_log("[Background Job] Procesando job #{$job_id} de tipo {$job_type}");
+    ticn_ia_log("[Background Job] Procesando job #{$job_id} de tipo {$job_type}");
     
     // [ticn-ia] Reserva atómica: si otra ejecución ya lo cogió, no se procesa dos veces.
     if (!BackgroundJobQueue::claim_job($job_id)) {
-        error_log("[Background Job] Job #{$job_id} ya lo está procesando otra ejecución; se omite");
+        ticn_ia_log("[Background Job] Job #{$job_id} ya lo está procesando otra ejecución; se omite");
         return;
     }
 
@@ -10057,12 +10027,12 @@ function procesar_job_background($job) {
             BackgroundJobQueue::update_job_status($job_id, 'failed', array(
                 'error' => $resultado->get_error_message()
             ));
-            error_log("[Background Job] Job #{$job_id} falló: " . $resultado->get_error_message());
+            ticn_ia_log("[Background Job] Job #{$job_id} falló: " . $resultado->get_error_message());
         } else {
             BackgroundJobQueue::update_job_status($job_id, 'completed', array(
                 'result' => $resultado
             ));
-            error_log("[Background Job] Job #{$job_id} completado exitosamente");
+            ticn_ia_log("[Background Job] Job #{$job_id} completado exitosamente");
         }
 
         // Verificar si todos los jobs de una propuesta de Módulo 3 han terminado
@@ -10076,7 +10046,7 @@ function procesar_job_background($job) {
         BackgroundJobQueue::update_job_status($job_id, 'failed', array(
             'error' => $e->getMessage()
         ));
-        error_log("[Background Job] Job #{$job_id} falló con excepción: " . $e->getMessage());
+        ticn_ia_log("[Background Job] Job #{$job_id} falló con excepción: " . $e->getMessage());
 
         // Verificar completitud incluso si hay excepción
         $params_job = $job['params'] ?? array();
@@ -10168,7 +10138,7 @@ function procesar_jobs_pendientes_cron() {
     $jobs = BackgroundJobQueue::get_pending_jobs(1);
     
     if (empty($jobs)) {
-        error_log("[Background Job Cron] No hay jobs pendientes");
+        ticn_ia_log("[Background Job Cron] No hay jobs pendientes");
         return;
     }
     

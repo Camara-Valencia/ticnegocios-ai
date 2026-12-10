@@ -20,24 +20,84 @@ define( 'TICN_IA_URL', plugin_dir_url( __FILE__ ) );
 // Ajustes (Ajustes → TIC Negocios IA): módulos, tareas programadas y parámetros.
 require TICN_IA_DIR . 'includes/settings.php';
 require TICN_IA_DIR . 'includes/security.php';
+require TICN_IA_DIR . 'includes/lifecycle.php';
+require TICN_IA_DIR . 'includes/tools.php';
 
-// Núcleo: siempre activo (los módulos dependen de él).
-require TICN_IA_DIR . 'includes/endpoints.php';
-require TICN_IA_DIR . 'includes/functions.php';
-require TICN_IA_DIR . 'includes/analisis-taxonomias.php';
+register_activation_hook( __FILE__, 'ticn_ia_activar' );
+register_deactivation_hook( __FILE__, 'ticn_ia_desactivar' );
 
-// Módulos opcionales. Las rutas REST de un módulo desactivado se retiran en settings.php.
-if ( ticn_ia_modulo_activo( 'tendencias' ) ) {
-	require TICN_IA_DIR . 'includes/module3_tendencias.php';
+/**
+ * Núcleo y módulos. Se cargan en plugins_loaded para poder comprobar antes que ACF está activo
+ * (el código hace cientos de llamadas a get_field/update_field: sin ACF sería un error fatal).
+ * Si plugins_loaded ya pasó (p. ej. durante la activación), se cargan en el momento.
+ */
+function ticn_ia_cargar() {
+	static $cargado = false;
+	if ( $cargado ) {
+		return;
+	}
+	$cargado = true;
+
+	if ( ! function_exists( 'get_field' ) || ! function_exists( 'update_field' ) ) {
+		add_action( 'admin_notices', 'ticn_ia_aviso_sin_acf' );
+		add_action( 'network_admin_notices', 'ticn_ia_aviso_sin_acf' );
+		return;
+	}
+
+	// Tema antiguo (rama main) que aún trae api/: cargaría las mismas funciones y daría
+	// "Cannot redeclare" (error fatal, web caída). En ese caso el plugin no carga su código.
+	if ( ticn_ia_tema_con_api_antigua() ) {
+		add_action( 'admin_notices', 'ticn_ia_aviso_tema_antiguo' );
+		add_action( 'network_admin_notices', 'ticn_ia_aviso_tema_antiguo' );
+		return;
+	}
+
+	// Núcleo: siempre activo (los módulos dependen de él).
+	require TICN_IA_DIR . 'includes/endpoints.php';
+	require TICN_IA_DIR . 'includes/functions.php';
+	require TICN_IA_DIR . 'includes/analisis-taxonomias.php';
+
+	// Módulos opcionales. Las rutas REST de un módulo desactivado se retiran en settings.php.
+	if ( ticn_ia_modulo_activo( 'tendencias' ) ) {
+		require TICN_IA_DIR . 'includes/module3_tendencias.php';
+	}
+	if ( ticn_ia_modulo_activo( 'informes' ) ) {
+		require TICN_IA_DIR . 'includes/module4_informes.php';
+	}
+	if ( ticn_ia_modulo_activo( 'embeddings' ) ) {
+		require TICN_IA_DIR . 'includes/module5_embeddings_db.php';
+	}
+	if ( ticn_ia_modulo_activo( 'generador' ) ) {
+		require TICN_IA_DIR . 'includes/module6_generador.php';
+	}
 }
-if ( ticn_ia_modulo_activo( 'informes' ) ) {
-	require TICN_IA_DIR . 'includes/module4_informes.php';
+
+/** ¿El tema activo (o su padre) todavía incluye el código de IA en api/? */
+function ticn_ia_tema_con_api_antigua() {
+	foreach ( array_unique( array( get_template_directory(), get_stylesheet_directory() ) ) as $dir ) {
+		if ( file_exists( $dir . '/api/functions.php' ) || file_exists( $dir . '/api/endpoints.php' ) ) {
+			return true;
+		}
+	}
+	return false;
 }
-if ( ticn_ia_modulo_activo( 'embeddings' ) ) {
-	require TICN_IA_DIR . 'includes/module5_embeddings_db.php';
+
+function ticn_ia_aviso_tema_antiguo() {
+	if ( current_user_can( 'activate_plugins' ) ) {
+		echo '<div class="notice notice-error"><p><strong>TIC Negocios IA</strong>: el tema activo todavía incluye el código de IA en <code>api/</code>. Para evitar funciones duplicadas, el plugin no se ha cargado. Despliega el tema sin <code>api/</code> (rama <code>dev</code>) y el plugin se activará solo.</p></div>';
+	}
 }
-if ( ticn_ia_modulo_activo( 'generador' ) ) {
-	require TICN_IA_DIR . 'includes/module6_generador.php';
+
+function ticn_ia_aviso_sin_acf() {
+	if ( current_user_can( 'activate_plugins' ) ) {
+		echo '<div class="notice notice-error"><p><strong>TIC Negocios IA</strong>: necesita Advanced Custom Fields PRO activo. Las funciones de IA (rutas REST, tareas programadas y módulos) están desactivadas hasta que lo actives.</p></div>';
+	}
+}
+
+if ( did_action( 'plugins_loaded' ) ) {
+	ticn_ia_cargar();
+} else {
+	add_action( 'plugins_loaded', 'ticn_ia_cargar', 5 );
 }
 
 /**
@@ -46,7 +106,7 @@ if ( ticn_ia_modulo_activo( 'generador' ) ) {
  * que ya las tenían asignadas (_wp_page_template) siguen funcionando sin tocarlas.
  */
 function ticn_ia_page_templates() {
-	if ( ! ticn_ia_modulo_activo( 'plantillas' ) ) {
+	if ( ! ticn_ia_modulo_activo( 'plantillas' ) || ! function_exists( 'get_field' ) ) {
 		return array();
 	}
 	return array(
